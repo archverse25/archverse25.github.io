@@ -1679,6 +1679,14 @@ export function normalizeCode(v) {
   return String(v || '').toUpperCase().replace(/\s+/g, '').replace(/В/g, 'B');
 }
 
+function studentCodeError(code, existingCode) {
+  if (code && code === existingCode) return '';
+  if (!/^B[0-9]{9}$/.test(code)) return 'Код латин B үсэг болон 9 цифрээс бүрдэнэ. Жишээ: B252800012.';
+  if (code.slice(3, 7) !== '2800') return 'Зөвхөн 2800 кодтой архитектурын ангийн оюутан бүртгүүлнэ.';
+  if (code.endsWith('000')) return 'Кодын сүүлийн гурван цифр 001–999 байна.';
+  return '';
+}
+
 function field(label, control, hint) {
   const err = h('p', { class: 'field-error', role: 'alert' });
   const id = 'f-' + Math.random().toString(36).slice(2, 8);
@@ -1698,7 +1706,7 @@ function profileForm(p) {
     const n = normalizeCode(code.value).slice(0, 12);
     if (n !== code.value) code.value = n;
   });
-  const fCode = field('Оюутны код', code, 'Латин B үсгээр эхэлнэ. Жишээ: B252800012');
+  const fCode = field('Оюутны код', code, 'B + элссэн оны сүүлийн 2 цифр + 2800 + 001–999. Жишээ: B252800012');
 
   let gender = v.gender || '';
   const gBtns = [['male', 'Эрэгтэй'], ['female', 'Эмэгтэй']].map(([val, label]) => {
@@ -1789,7 +1797,7 @@ function profileForm(p) {
     };
     if (needConsent && !consent.checked) consentErr.textContent = 'Үргэлжлүүлэхийн тулд зөвшөөрнө үү.';
     const errs = [
-      [fCode, /^B\d{9}$/.test(data.studentCode) ? '' : 'Код "B" үсэг, араас нь 9 оронтой тоо байна. Жишээ: B252800012'],
+      [fCode, studentCodeError(data.studentCode, p?.studentCode)],
       [fGender, data.gender ? '' : 'Хүйсээ сонгоно уу.'],
       [fLast, data.lastName ? '' : 'Овгоо оруулна уу.'],
       [fFirst, data.firstName ? '' : 'Нэрээ оруулна уу.'],
