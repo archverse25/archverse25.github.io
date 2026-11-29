@@ -619,31 +619,42 @@ button.stat[aria-pressed="true"] { border-color: var(--cyan); background: rgba(1
 .table-wrap .empty { padding: 16px; }
 
 @media (max-width: 760px) {
+  .people-tools .searchbox { flex-basis: 100%; }
+  .people-tools .people-course { flex: 1; min-width: 0; }
   .ptable thead { display: none; }
   .ptable, .ptable tbody { display: block; }
   .ptable tr {
     display: grid;
-    grid-template-columns: 28px max-content minmax(0, 1fr) auto 42px;
+    grid-template-columns: 22px minmax(0, 1fr) auto 42px;
     grid-template-areas:
-      'num code name gender act'
-      'num tcode tname tname act';
-    column-gap: 10px;
-    row-gap: 4px;
-    align-items: baseline;
-    padding: 12px 6px 12px 14px;
+      'num name name act'
+      'num code gender act';
+    gap: 5px 8px;
+    align-items: center;
+    padding: 12px;
     border-bottom: 1px solid var(--line);
+  }
+  .ptable tr[data-assigned='true'] {
+    grid-template-areas:
+      'num name name act'
+      'num code gender act'
+      '. tname tname tname'
+      '. tcode tcode tcode';
   }
   .ptable tr:last-child { border-bottom: 0; }
   .ptable td { padding: 0; border: 0; background: none !important; min-width: 0; }
   .ptable tr.is-golden { background: rgba(255, 210, 122, .08); }
-  .ptable .c-num { grid-area: num; width: auto; }
-  .ptable .c-code { grid-area: code; }
-  .ptable .c-name { grid-area: name; overflow-wrap: anywhere; }
-  .ptable .c-gender { grid-area: gender; color: var(--muted); font-size: 13px; }
-  .ptable .c-tcode { grid-area: tcode; color: var(--muted); font-size: 14px; }
-  .ptable .c-tcode::before { content: '→ '; color: var(--cyan); }
-  .ptable .c-tname { grid-area: tname; font-size: 14px; overflow-wrap: anywhere; }
-  .ptable .c-act { grid-area: act; width: auto; align-self: center; padding: 0; }
+  .ptable .c-num { grid-area: num; width: auto; align-self: start; padding-top: 5px; font-size: 13px; }
+  .ptable .c-code { grid-area: code; color: var(--muted); font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
+  .ptable .c-name { grid-area: name; font-weight: 600; overflow-wrap: anywhere; }
+  .ptable .name-cell { display: flex; gap: 8px; }
+  .ptable .name-cell button { min-width: 0; }
+  .ptable .c-gender { grid-area: gender; padding: 2px 7px; border-radius: 999px; color: var(--muted); background: rgba(255, 255, 255, .08) !important; font-size: 12px; }
+  .ptable .c-tname { grid-area: tname; margin-top: 4px; font-size: 14px; overflow-wrap: anywhere; }
+  .ptable .c-tname::before { content: 'Монита: '; color: var(--cyan); }
+  .ptable .c-tcode { grid-area: tcode; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; white-space: normal; }
+  .ptable tr[data-assigned='false'] :is(.c-tname, .c-tcode) { display: none; }
+  .ptable .c-act { grid-area: act; width: auto; padding: 0; }
 }
 
 .status-line { font: 400 20px/1.25 var(--display); letter-spacing: .02em; }

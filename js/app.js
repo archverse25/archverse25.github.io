@@ -3,7 +3,7 @@ import {
   toMillis, errText,
 } from './ui.js?v=30';
 import * as fb from './fb.js?v=41';
-import { adminContent, startAdminSubs } from './admin.js?v=41';
+import { adminContent, startAdminSubs } from './admin.js?v=42';
 import { fileToAvatar, thumbFromDataUrl, fileToGiftPhoto } from './media.js?v=30';
 
 // ---------- Төлөв ----------
@@ -170,9 +170,10 @@ function openPrivacy() {
   { title: 'Хувийн мэдээллийн бодлого', wide: true });
 }
 
-function siteFooter() {
-  return keep('site:footer', () => h('footer', { class: 'site-foot' },
-    h('button', { class: 'linklike', type: 'button', onclick: openPrivacy }, 'Хувийн мэдээллийн бодлого'),
+function siteFooter(showPrivacy = true) {
+  const key = showPrivacy ? 'site:footer' : 'site:footer:admin';
+  return keep(key, () => h('footer', { class: 'site-foot' },
+    showPrivacy ? h('button', { class: 'linklike', type: 'button', onclick: openPrivacy }, 'Хувийн мэдээллийн бодлого') : null,
     h('span', null, 'Холбоо барих: ', contactLink())));
 }
 
@@ -779,7 +780,7 @@ function draw() {
   const wide = S.tab === 'admin' || (S.profile && (S.tab === 'home' || S.tab === 'profile'));
   screens.main.className = 'page' + (wide ? ' page-wide' : '') + (S.tab === screens.lastTab ? '' : ' page-enter');
   screens.lastTab = S.tab;
-  patch(screens.main, [tabContent(), S.tab === 'admin' ? null : winterScene('main'), siteFooter()]);
+  patch(screens.main, [tabContent(), S.tab === 'admin' ? null : winterScene('main'), siteFooter(S.tab !== 'admin')]);
   const deco = keep('bg:deco', () => svg(DECO_ART, 'bg-deco'));
   const lights = garland();
   lights.classList.remove('on-top');

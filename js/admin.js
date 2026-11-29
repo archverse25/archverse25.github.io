@@ -273,7 +273,7 @@ function peopleSection(ctx) {
   const rows = visible.map((u, i) => {
     const t = byId[assign[u.id]];
     const g = active && isGolden(assign, u.id);
-    return h('tr', { class: g ? 'is-golden' : null },
+    return h('tr', { class: g ? 'is-golden' : null, 'data-assigned': t ? 'true' : 'false' },
       h('td', { class: 'c-num', 'data-label': '№' }, String(i + 1)),
       h('td', { class: 'c-code', 'data-label': 'Код' }, u.studentCode),
       h('td', { class: 'c-name', 'data-label': 'Нэр' },
