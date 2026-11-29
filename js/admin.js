@@ -205,8 +205,10 @@ function byIdMap(S) {
 }
 
 // ---------- Оролцогчид ----------
-function stat(label, value) {
-  return h('div', { class: 'stat' }, h('span', { class: 'stat-value' }, String(value)), h('span', { class: 'stat-label' }, label));
+function stat(label, value, pressed, onClick) {
+  return h('button', { class: 'stat', type: 'button', 'aria-pressed': String(pressed), onclick: onClick },
+    h('span', { class: 'stat-value' }, String(value)),
+    h('span', { class: 'stat-label' }, label));
 }
 
 function peopleSection(ctx) {
@@ -221,11 +223,17 @@ function peopleSection(ctx) {
     ? Object.keys(assign).filter((g) => isGolden(assign, g)).length / 2
     : plannedGoldenCount(users.map((u) => ({ gender: u.gender, year: yearOf(u.studentCode) })));
 
-  const stats = h('div', { class: 'stats' },
-    stat('Оролцогч', users.length),
-    stat('Эрэгтэй', males),
-    stat('Эмэгтэй', users.length - males),
-    stat('Алтан монита', golden));
+  const category = S.admin.peopleCategory || '';
+  const changeCategory = (value) => {
+    S.admin.peopleCategory = category === value ? '' : value;
+    if (!value) S.admin.peopleYear = '';
+    ctx.render();
+  };
+  const stats = h('div', { class: 'stats', role: 'group', 'aria-label': 'Оролцогчдыг ангиллаар шүүх' },
+    stat('Оролцогч', users.length, !category && !S.admin.peopleYear, () => changeCategory('')),
+    stat('Эрэгтэй', males, category === 'male', () => changeCategory('male')),
+    stat('Эмэгтэй', users.length - males, category === 'female', () => changeCategory('female')),
+    stat('Алтан монита', golden, category === 'golden', () => changeCategory('golden')));
   const breakdown = statsPanel(users, thumbs);
 
   const search = ctx.keep('admin:search', () => {
@@ -236,17 +244,36 @@ function peopleSection(ctx) {
     });
     const exportBtn = h('button', { class: 'btn btn-small', type: 'button' }, svg(icons.download), 'Excel татах');
     exportBtn.addEventListener('click', () => exportExcel(ctx, exportBtn));
-    return h('div', { class: 'people-tools' }, h('div', { class: 'searchbox' }, svg(icons.search), inp), exportBtn);
+    const course = h('select', { class: 'input people-course', 'aria-label': 'Курсээр шүүх', onchange: (e) => {
+      S.admin.peopleYear = e.target.value;
+      ctx.render();
+    } });
+    return h('div', { class: 'people-tools' }, h('div', { class: 'searchbox' }, svg(icons.search), inp), course, exportBtn);
   });
 
+  const course = search.querySelector('.people-course');
+  const years = [...new Set(users.map((u) => yearOf(u.studentCode)))].filter(Number.isFinite).sort((a, b) => b - a);
+  const year = years.find((y) => String(y) === S.admin.peopleYear);
+  if (year === undefined) S.admin.peopleYear = '';
+  const options = [['', 'Бүх курс'], ...years.map((y) => [String(y), courseLabel(y)])];
+  if (options.length !== course.options.length || options.some(([value, label], i) =>
+    course.options[i].value !== value || course.options[i].textContent !== label)) {
+    course.replaceChildren(...options.map(([value, label]) => h('option', { value }, label)));
+  }
+  course.value = S.admin.peopleYear;
+
   const q = S.admin.q;
-  const match = (u) => !q || [u.studentCode, u.lastName, u.firstName, shortName(u)].some((s) => String(s || '').toLowerCase().includes(q));
-  const rows = [];
-  users.forEach((u, i) => {
-    if (!match(u)) return;
+  const visible = users.filter((u) => {
+    if (year !== undefined && yearOf(u.studentCode) !== year) return false;
+    if (category === 'golden' && (!active || !isGolden(assign, u.id))) return false;
+    if (category === 'male' && u.gender !== 'male') return false;
+    if (category === 'female' && u.gender === 'male') return false;
+    return !q || [u.studentCode, u.lastName, u.firstName, shortName(u)].some((s) => String(s || '').toLowerCase().includes(q));
+  });
+  const rows = visible.map((u, i) => {
     const t = byId[assign[u.id]];
     const g = active && isGolden(assign, u.id);
-    rows.push(h('tr', { class: g ? 'is-golden' : null },
+    return h('tr', { class: g ? 'is-golden' : null },
       h('td', { class: 'c-num', 'data-label': '№' }, String(i + 1)),
       h('td', { class: 'c-code', 'data-label': 'Код' }, u.studentCode),
       h('td', { class: 'c-name', 'data-label': 'Нэр' },
@@ -261,7 +288,7 @@ function peopleSection(ctx) {
         t ? h('button', { class: 'linklike', type: 'button', onclick: () => details(ctx, t) }, shortName(t)) : '—',
         g ? h('span', { class: 'gold-mark', title: 'Алтан монита' }, ' ✦') : null),
       h('td', { class: 'c-act' },
-        h('button', { class: 'icon-btn danger', type: 'button', 'aria-label': `${shortName(u)}-г устгах`, title: 'Устгах', onclick: () => remove(ctx, u) }, svg(icons.trash)))));
+        h('button', { class: 'icon-btn danger', type: 'button', 'aria-label': `${shortName(u)}-г устгах`, title: 'Устгах', onclick: () => remove(ctx, u) }, svg(icons.trash))));
   });
 
   const table = users.length
@@ -276,7 +303,9 @@ function peopleSection(ctx) {
           h('th', null, 'Монитагийн нэр'),
           h('th', { class: 'c-act' }, h('span', { class: 'sr-only' }, 'Үйлдэл')))),
         h('tbody', null, rows)),
-      rows.length ? null : h('p', { class: 'empty' }, 'Хайлтад тохирох оролцогч алга.'))
+      rows.length ? null : h('p', { class: 'empty' }, category === 'golden' && !active
+        ? 'Монита эхлэхэд алтан монитагийн хосууд харагдана.'
+        : 'Шүүлтэд тохирох оролцогч алга.'))
     : h('p', { class: 'empty' }, 'Одоогоор бүртгүүлсэн оролцогч алга.');
   return [stats, breakdown, search, table];
 }
@@ -410,6 +439,11 @@ function courseOf(yy) {
   return studyYear - (2000 + yy) + 1;
 }
 
+function courseLabel(year) {
+  const course = courseOf(year);
+  return course >= 1 ? `${course}-р курс` : `${2000 + year} он`;
+}
+
 // Статистик: курсээр (хүйсээр задлан), зураггүй оролцогчид.
 function statsPanel(users, thumbs) {
   if (!users.length) return null;
@@ -429,8 +463,7 @@ function statsPanel(users, thumbs) {
       h('h2', { class: 'h-section' }, 'Курсээр'),
       h('ul', { class: 'meter-list' }, years.map((y) => {
         const r = byYear[y];
-        const c = courseOf(y);
-        const label = c >= 1 ? `${c}-р курс` : `${2000 + y} он`;
+        const label = courseLabel(y);
         const detail = `${r.total} хүн (эр ${r.male}, эм ${r.female})`;
         return h('li', { class: 'meter-row', title: `${label}: ${detail}` },
           h('span', { class: 'meter-name' }, label),

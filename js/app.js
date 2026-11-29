@@ -3,7 +3,7 @@ import {
   toMillis, errText,
 } from './ui.js?v=30';
 import * as fb from './fb.js?v=30';
-import { adminContent, startAdminSubs } from './admin.js?v=31';
+import { adminContent, startAdminSubs } from './admin.js?v=34';
 import { fileToAvatar, thumbFromDataUrl, fileToGiftPhoto } from './media.js?v=30';
 
 // ---------- Төлөв ----------

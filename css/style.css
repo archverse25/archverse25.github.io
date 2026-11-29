@@ -573,9 +573,13 @@ select.input option { background: var(--bg-2); color: var(--text); }
 .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column-reverse; gap: 4px; }
 .stat-value { font: 400 30px/1 var(--display); }
 .stat-label { font-size: 13px; color: var(--muted); }
+button.stat { text-align: left; color: var(--text); cursor: pointer; min-width: 0; }
+button.stat:hover, button.stat:focus-visible { border-color: var(--cyan); }
+button.stat[aria-pressed="true"] { border-color: var(--cyan); background: rgba(124, 246, 255, .1); }
 
-.people-tools { display: flex; gap: 10px; align-items: center; }
-.people-tools .searchbox { flex: 1; min-width: 0; }
+.people-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.people-tools .searchbox { flex: 1 1 180px; min-width: 0; }
+.people-course { width: auto; min-width: 136px; }
 .searchbox { position: relative; }
 .searchbox .icon { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); }
 .searchbox .input { padding-left: 46px; border-radius: 999px; }
