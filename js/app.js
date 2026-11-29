@@ -2,8 +2,8 @@ import {
   h, svg, icons, GIFT_MINI, HERO_ART, DECO_ART, WINTER_SCENE, ensureMotifSprite, motif, setMotif, burst, toast, openDialog, confirmDialog, shortName, genderLabel, fmtPhone, fmtDate, initial, normDay, parseDay, fmtDay, fmtMoney,
   toMillis, errText,
 } from './ui.js?v=30';
-import * as fb from './fb.js?v=30';
-import { adminContent, startAdminSubs } from './admin.js?v=34';
+import * as fb from './fb.js?v=41';
+import { adminContent, startAdminSubs } from './admin.js?v=41';
 import { fileToAvatar, thumbFromDataUrl, fileToGiftPhoto } from './media.js?v=30';
 
 // ---------- Төлөв ----------
@@ -228,11 +228,6 @@ function installPanel() {
   }
   return h('section', { class: 'panel install-panel' }, h('h2', { class: 'h-section' }, 'Утсандаа суулгах'), body);
 }
-
-fb.redirectResult().catch((e) => {
-  console.error(e);
-  toast(errText(e, 'Нэвтрэхэд алдаа гарлаа'), 'error');
-});
 
 // ---------- Нэвтрэлтийн урсгал ----------
 let profileFallback;
@@ -939,29 +934,35 @@ function landingContent() {
 function signInBlock() {
   const err = h('p', { class: 'field-error', role: 'alert' });
   const btn = h('button', { class: 'btn btn-google', type: 'button' }, svg(GOOGLE_G, 'g-logo'), h('span', null, 'Google-ээр нэвтрэх'));
+  const embedded = isInAppBrowser();
+  const browserHelp = h('div');
+  const block = h('section', { class: 'signin' }, btn, err, browserHelp);
+  if (embedded) browserHelp.append(inAppNotice());
   btn.addEventListener('click', async () => {
     err.textContent = '';
+    if (!embedded) browserHelp.replaceChildren();
     btn.disabled = true;
     try {
       await fb.signIn();
     } catch (e) {
       const silent = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/user-cancelled'];
       if (!silent.includes(e.code)) err.textContent = errText(e, 'Нэвтрэхэд алдаа гарлаа');
+      if (!embedded && fb.isStandalone()) {
+        browserHelp.append(inAppNotice('Апп дотор нэвтрэлт дуусахгүй байвал дахин оролдох эсвэл Chrome, Safari хөтчөөр нээгээрэй.'));
+      }
     } finally {
       btn.disabled = false;
     }
   });
-  const block = h('section', { class: 'signin' }, btn, err);
-  if (isInAppBrowser()) block.append(inAppNotice());
   return block;
 }
 
-function inAppNotice() {
+function inAppNotice(message = 'Messenger, Facebook зэрэг апп доторх хөтөч Google-ээр нэвтрэхийг хориглодог. Линкийг Chrome эсвэл Safari хөтчөөр нээнэ үү.') {
   const url = location.origin + location.pathname;
   const android = /Android/i.test(navigator.userAgent);
   const urlText = h('code', { class: 'inapp-url' }, url);
   return h('div', { class: 'inapp' },
-    h('p', null, 'Messenger, Facebook зэрэг апп доторх хөтөч Google-ээр нэвтрэхийг хориглодог. Линкийг Chrome эсвэл Safari хөтчөөр нээнэ үү.'),
+    h('p', null, message),
     urlText,
     h('div', { class: 'inapp-actions' },
       android

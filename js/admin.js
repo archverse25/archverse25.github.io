@@ -1,5 +1,5 @@
 import { h, svg, icons, toast, confirmDialog, openDialog, shortName, fullName, fmtDate, toMillis, errText, normDay, nextIsoDay, isoDay, parseDay } from './ui.js?v=30';
-import * as fb from './fb.js?v=30';
+import * as fb from './fb.js?v=41';
 import { makeMatching, validateMatching, validateCycle, matchReport, planRemoval, plannedGoldenCount, yearOf, isGolden, giverOf } from './matching.js?v=30';
 import { fileToPages } from './media.js?v=30';
 

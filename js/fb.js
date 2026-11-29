@@ -1,6 +1,6 @@
 // Firebase холболт ба өгөгдлийн бүх үйлдэл.
 import {
-  initializeApp, getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut,
+  initializeApp, getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut,
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   doc, collection, query, where, onSnapshot, getDoc, getDocs, getDocFromCache, setDoc,
   deleteDoc, writeBatch, serverTimestamp, terminate, clearIndexedDbPersistence,
@@ -26,12 +26,8 @@ export const isStandalone = () =>
 export function signIn() {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  // Суулгасан апп дотор нэмэлт цонх найдваргүй тул шилжүүлэх аргаар нэвтэрнэ.
-  if (isStandalone()) return signInWithRedirect(auth, provider);
   return signInWithPopup(auth, provider);
 }
-
-export const redirectResult = () => getRedirectResult(auth);
 
 export async function logOut() {
   await signOut(auth);
