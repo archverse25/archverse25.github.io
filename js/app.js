@@ -1585,6 +1585,41 @@ function profileContent() {
   ];
 }
 
+async function saveInitialAvatar(user) {
+  const { AVATARS } = await import('./avatars.js?v=35');
+  const avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
+  if (!avatar) return;
+
+  const database = `projects/${fb.app.options.projectId}/databases/(default)`;
+  const token = await user.getIdToken();
+  const writes = ['photos', 'thumbs'].map((collection) => ({
+    update: {
+      name: `${database}/documents/${collection}/${user.uid}`,
+      fields: { data: { stringValue: avatar.src } },
+    },
+    updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
+  }));
+  // Өөр төхөөрөмжөөс зураг сонгосон бол хоёр бичилт хоёулаа цуцлагдана.
+  writes[0].currentDocument = { exists: false };
+
+  function commit() {
+    return fetch(`https://firestore.googleapis.com/v1/${database}/documents:commit`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ writes }),
+    });
+  }
+
+  let response = await commit().catch(() => null);
+  if (!response || response.status >= 500) response = await commit();
+  if (response.ok) return;
+
+  const result = await response.json().catch(() => null);
+  const status = result?.error?.status;
+  if (status === 'ALREADY_EXISTS' || (status === 'FAILED_PRECONDITION' && await fb.getPhoto(user.uid))) return;
+  throw new Error(`Профайл зураг хадгалагдсангүй (${response.status}).`);
+}
+
 async function saveUploadedAvatar(uid, file) {
   const { data, thumb } = await fileToAvatar(file);
   await fb.savePhoto(uid, data, thumb);
@@ -1863,8 +1898,15 @@ function profileForm(p) {
           return;
         }
       }
-      await fb.saveProfile(S.user, data, p);
-      if (!p) burst(submit, { count: 20, spread: 140 });
+      const user = S.user;
+      await fb.saveProfile(user, data, p);
+      if (!p) {
+        burst(submit, { count: 20, spread: 140 });
+        saveInitialAvatar(user).catch((err) => {
+          console.warn('initial avatar', err);
+          if (S.user?.uid === user.uid) toast('Бүртгэл амжилттай. Профайлаас зургаа сонгоорой.');
+        });
+      }
       toast(p ? 'Хадгаллаа' : 'Бүртгэл амжилттай');
       S.editing = false;
       forget('form:profile');
