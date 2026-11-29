@@ -1585,6 +1585,11 @@ function profileContent() {
   ];
 }
 
+async function saveUploadedAvatar(uid, file) {
+  const { data, thumb } = await fileToAvatar(file);
+  await fb.savePhoto(uid, data, thumb);
+}
+
 function photoControl() {
   const pic = h('div', { class: 'photo-pic' });
   const input = h('input', { type: 'file', accept: 'image/*', class: 'sr-only', id: 'photo-file' });
@@ -1604,8 +1609,7 @@ function photoControl() {
     pick.classList.add('is-busy');
     status.textContent = 'Зургийг бэлдэж байна…';
     try {
-      const { data, thumb } = await fileToAvatar(file);
-      await fb.savePhoto(S.user.uid, data, thumb);
+      await saveUploadedAvatar(S.user.uid, file);
       status.textContent = '';
       toast('Профайл зураг хадгалагдлаа');
     } catch (e) {
@@ -1652,13 +1656,22 @@ async function openAvatarPicker() {
     toast(errText(e, 'Зургуудыг ачаалж чадсангүй'), 'error');
     return;
   }
-  const current = S.photos[S.user.uid];
-  const pageSize = 12;
+  const uid = S.user.uid;
+  const current = S.photos[uid];
+  const pageSize = 11; // Эхний дугуй байрлалд зураг оруулах товч байна.
   const pageCount = Math.max(1, Math.ceil(list.length / pageSize));
   let page = Math.max(0, Math.floor(list.findIndex((a) => a.src === current) / pageSize));
   let saving = false;
   let close;
-  const grid = h('div', { class: 'avatar-grid', role: 'group', 'aria-label': 'Бэлэн зургууд' });
+  const grid = h('div', { class: 'avatar-grid', role: 'group', 'aria-label': 'Профайл зургийн сонголтууд' });
+  const fileInput = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => {
+    const file = fileInput.files?.[0];
+    fileInput.value = '';
+    if (file) save(() => saveUploadedAvatar(uid, file));
+  } });
+  const upload = h('button', { class: 'avatar-opt avatar-upload', type: 'button', onclick: () => fileInput.click() },
+    svg(icons.upload), h('span', null, 'Зураг оруулах'));
+  const status = h('span', { class: 'sr-only', role: 'status' });
   const pageLabel = h('span', { class: 'avatar-page-label', role: 'status' });
   const previous = h('button', { class: 'btn btn-small', type: 'button', onclick: () => showPage(page - 1) }, 'Өмнөх');
   const next = h('button', { class: 'btn btn-small', type: 'button', onclick: () => showPage(page + 1) }, 'Дараах');
@@ -1666,33 +1679,39 @@ async function openAvatarPicker() {
   function updateControls() {
     previous.disabled = saving || page === 0;
     next.disabled = saving || page === pageCount - 1;
+    fileInput.disabled = saving;
+    grid.setAttribute('aria-busy', String(saving));
     for (const button of grid.querySelectorAll('.avatar-opt')) button.disabled = saving;
+  }
+
+  async function save(writePhoto) {
+    if (saving) return;
+    saving = true;
+    status.textContent = 'Зургийг хадгалж байна…';
+    updateControls();
+    try {
+      await writePhoto();
+      toast('Профайл зураг хадгалагдлаа');
+      close();
+    } catch (e) {
+      console.error(e);
+      toast(errText(e, e.message || 'Зураг хадгалж чадсангүй'), 'error');
+      saving = false;
+      status.textContent = '';
+      updateControls();
+    }
   }
 
   function showPage(index) {
     if (saving || index < 0 || index >= pageCount) return;
     page = index;
     const start = page * pageSize;
-    grid.replaceChildren(...list.slice(start, start + pageSize).map((a) => h('button', {
+    grid.replaceChildren(upload, ...list.slice(start, start + pageSize).map((a) => h('button', {
       class: 'avatar-opt',
       type: 'button',
       'aria-label': a.label || 'Энэ зургийг сонгох',
       'aria-pressed': String(a.src === current),
-      onclick: async () => {
-        if (saving) return;
-        saving = true;
-        updateControls();
-        try {
-          await fb.savePhoto(S.user.uid, a.src, a.src);
-          toast('Профайл зураг хадгалагдлаа');
-          close();
-        } catch (e) {
-          console.error(e);
-          toast(errText(e, 'Зураг хадгалж чадсангүй'), 'error');
-          saving = false;
-          updateControls();
-        }
-      },
+      onclick: () => save(() => fb.savePhoto(uid, a.src, a.src)),
     }, h('img', { src: a.src, alt: '' }))));
     pageLabel.textContent = `${page + 1} / ${pageCount}`;
     updateControls();
@@ -1702,7 +1721,7 @@ async function openAvatarPicker() {
   const pager = pageCount > 1
     ? h('div', { class: 'avatar-pages', role: 'group', 'aria-label': 'Бэлэн зургийн хуудсууд' }, previous, pageLabel, next)
     : null;
-  close = openDialog(h('div', { class: 'avatar-picker' }, pager, grid), { title: 'Бэлэн зураг сонгох', wide: true });
+  close = openDialog(h('div', { class: 'avatar-picker' }, pager, grid, fileInput, status), { title: 'Профайл зураг сонгох', wide: true });
 }
 
 export function normalizeCode(v) {

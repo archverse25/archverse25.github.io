@@ -421,6 +421,21 @@ h1, h2, h3 { margin: 0; font-weight: 400; }
 .avatar-opt:hover { transform: scale(1.05); }
 .avatar-opt[aria-pressed='true'] { border-color: var(--cyan); }
 .avatar-opt:disabled { opacity: .6; cursor: progress; }
+.avatar-upload {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  aspect-ratio: 1;
+  border: 1.5px dashed var(--cyan);
+  background: rgba(124, 246, 255, .09);
+  color: var(--text);
+  font: 500 clamp(9px, 2.4vw, 13px)/1.12 var(--display);
+}
+.avatar-upload .icon { display: grid; place-items: center; color: var(--cyan); width: 22%; min-width: 15px; }
+.avatar-upload .icon svg { width: 100%; height: auto; }
+.avatar-upload:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .photo-control { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 .photo-side { display: flex; flex-direction: column; gap: 8px; }
 .tb-badge { display: inline-flex; align-items: center; gap: 6px; font: 400 13px var(--display); letter-spacing: .04em; padding: 6px 12px; border-radius: 999px; color: var(--bg); background: var(--gold-grad); white-space: nowrap; }
