@@ -1622,9 +1622,12 @@ async function openAvatarPicker() {
   }
   const uid = S.user.uid;
   const current = S.photos[uid];
-  const pageSize = 11; // Эхний дугуй байрлалд зураг оруулах товч байна.
-  const pageCount = Math.max(1, Math.ceil(list.length / pageSize));
-  let page = Math.max(0, Math.floor(list.findIndex((a) => a.src === current) / pageSize));
+  const pageSize = 12;
+  // Зураг оруулах товч зөвхөн эхний байрлалыг эзэлнэ.
+  const pageCount = Math.ceil((list.length + 1) / pageSize);
+  const currentSlot = list.findIndex((a) => a.src === current) + 1;
+  let page = Math.floor(currentSlot / pageSize);
+  let pageAnimation;
   let saving = false;
   let close;
   const grid = h('div', { class: 'avatar-grid', role: 'group', 'aria-label': 'Профайл зургийн сонголтууд' });
@@ -1678,17 +1681,29 @@ async function openAvatarPicker() {
 
   function showPage(index) {
     if (saving || index < 0 || index >= pageCount) return;
+    const direction = Math.sign(index - page);
     page = index;
-    const start = page * pageSize;
-    grid.replaceChildren(upload, ...list.slice(start, start + pageSize).map((a) => h('button', {
+    const start = Math.max(0, page * pageSize - 1);
+    const end = (page + 1) * pageSize - 1;
+    const avatars = list.slice(start, end).map((a) => h('button', {
       class: 'avatar-opt',
       type: 'button',
       'aria-label': a.label || 'Энэ зургийг сонгох',
       'aria-pressed': String(a.src === current),
       onclick: () => save(() => fb.savePhoto(uid, a.src, a.src)),
-    }, h('img', { src: a.src, alt: '' }))));
+    }, h('img', { src: a.src, alt: '' })));
+    if (page === 0) avatars.unshift(upload);
+    pageAnimation?.cancel();
+    grid.replaceChildren(...avatars);
     pageLabel.textContent = `${page + 1} / ${pageCount}`;
     updateControls();
+
+    if (direction && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      pageAnimation = grid.animate?.([
+        { opacity: 0.55, transform: `translateX(${direction * 14}px)` },
+        { opacity: 1, transform: 'translateX(0)' },
+      ], { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    }
   }
 
   showPage(page);
