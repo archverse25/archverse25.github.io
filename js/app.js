@@ -1647,7 +1647,7 @@ function photoControl() {
 async function openAvatarPicker() {
   let list;
   try {
-    ({ AVATARS: list } = await import('./avatars.js?v=30'));
+    ({ AVATARS: list } = await import('./avatars.js?v=35'));
   } catch (e) {
     toast(errText(e, 'Зургуудыг ачаалж чадсангүй'), 'error');
     return;
@@ -1656,7 +1656,7 @@ async function openAvatarPicker() {
   let close;
   const grid = h('div', { class: 'avatar-grid', role: 'list' }, list.map((a) => {
     const b = h('button', {
-      class: 'avatar-opt', type: 'button', role: 'listitem', 'aria-label': 'Энэ зургийг сонгох', 'aria-pressed': a.src === current ? 'true' : 'false',
+      class: 'avatar-opt', type: 'button', role: 'listitem', 'aria-label': a.label || 'Энэ зургийг сонгох', 'aria-pressed': a.src === current ? 'true' : 'false',
     }, h('img', { src: a.src, alt: '' }));
     b.addEventListener('click', async () => {
       grid.querySelectorAll('.avatar-opt').forEach((x) => (x.disabled = true));
