@@ -1681,10 +1681,8 @@ export function normalizeCode(v) {
 
 function studentCodeError(code, existingCode) {
   if (code && code === existingCode) return '';
-  if (!/^B[0-9]{9}$/.test(code)) return 'Код латин B үсэг болон 9 цифрээс бүрдэнэ. Жишээ: B252800012.';
-  if (code.slice(3, 7) !== '2800') return 'Зөвхөн 2800 кодтой архитектурын ангийн оюутан бүртгүүлнэ.';
-  if (code.endsWith('000')) return 'Кодын сүүлийн гурван цифр 001–999 байна.';
-  return '';
+  const valid = /^B[0-9]{2}2800[0-9]{3}$/.test(code) && !code.endsWith('000');
+  return valid ? '' : 'Архитектурын ангийн оюутны код биш байна.';
 }
 
 function field(label, control, hint) {
@@ -1701,12 +1699,12 @@ function field(label, control, hint) {
 
 function profileForm(p) {
   const v = p || {};
-  const code = h('input', { class: 'input', name: 'studentCode', value: v.studentCode || '', placeholder: 'B252800012', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false' });
+  const code = h('input', { class: 'input', name: 'studentCode', value: v.studentCode || '', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false' });
   code.addEventListener('input', () => {
     const n = normalizeCode(code.value).slice(0, 12);
     if (n !== code.value) code.value = n;
   });
-  const fCode = field('Оюутны код', code, 'B + элссэн оны сүүлийн 2 цифр + 2800 + 001–999. Жишээ: B252800012');
+  const fCode = field('Оюутны код', code, 'Зөвхөн архитектурын ангийн оюутан бүртгүүлнэ.');
 
   let gender = v.gender || '';
   const gBtns = [['male', 'Эрэгтэй'], ['female', 'Эмэгтэй']].map(([val, label]) => {
@@ -1820,7 +1818,7 @@ function profileForm(p) {
       if (!p || p.studentCode !== data.studentCode) {
         const owner = await fb.codeOwner(data.studentCode);
         if (owner && owner !== S.user.uid) {
-          fCode.setError('Энэ оюутны код өөр хүн дээр бүртгэлтэй байна.');
+          fCode.setError('Энэ кодоор бүртгүүлэх боломжгүй.');
           code.focus();
           return;
         }
@@ -1845,7 +1843,7 @@ function profileForm(p) {
         }
       }
       if (taken) {
-        fCode.setError('Энэ оюутны код өөр хүн дээр бүртгэлтэй байна.');
+        fCode.setError('Энэ кодоор бүртгүүлэх боломжгүй.');
         code.focus();
       } else if (er.code === 'permission-denied' && S.config.state === 'active') formErr.textContent = 'Монита эхэлсэн тул мэдээлэл өөрчлөх боломжгүй.';
       else if (er.code === 'permission-denied') formErr.textContent = 'Хадгалж чадсангүй. Хуудсаа дахин ачаалаад оролдоно уу.';
