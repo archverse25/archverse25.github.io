@@ -438,7 +438,6 @@ function statsPanel(users, thumbs) {
           h('span', { class: 'meter-fig' }, detail));
       }))),
     h('div', { class: 'stats-block' },
-      h('h2', { class: 'h-section' }, `Зураггүй оролцогчид (${noPhoto.length})`),
       noPhoto.length
         ? h('ul', { class: 'chip-list' }, noPhoto.map((u) => h('li', { class: 'chip' }, shortName(u))))
         : h('p', { class: 'muted' }, 'Бүх оролцогч профайл зурагтай.')));
