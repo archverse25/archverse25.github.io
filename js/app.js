@@ -138,42 +138,15 @@ window.addEventListener('unhandledrejection', (ev) => {
   reportError('promise', { raw: r.message || String(r), code: r.code });
 });
 
-// ---------- Холбоо барих, хувийн мэдээлэл ----------
+// ---------- Холбоо барих ----------
 const CONTACT_URL = 'https://www.instagram.com/arxi.verse_25/';
 
 function contactLink(text = 'Instagram: @arxi.verse_25') {
   return h('a', { class: 'linklike', href: CONTACT_URL, target: '_blank', rel: 'noopener noreferrer' }, text);
 }
 
-function openPrivacy() {
-  const sec = (title, ...body) => h('section', { class: 'privacy-sec' }, h('h3', null, title), ...body);
-  const ul = (items) => h('ul', null, items.map((t) => h('li', null, t)));
-  openDialog(h('div', { class: 'privacy' },
-    sec('Ямар мэдээлэл цуглуулдаг вэ',
-      ul(['Gmail хаяг (Google-ээр нэвтрэхэд)', 'Овог, нэр, оюутны код, хүйс, утасны дугаар', 'Hint (сонирхол, хүсэж буй бэлэг), дургүй зүйл', 'Профайл зураг (заавал биш)', 'Нэргүй захидал', 'Сүүлийн өдөр оруулсан бэлгийн зураг болон шилдэг бэлэгт өгсөн санал'])),
-    sec('Юунд ашигладаг вэ',
-      h('p', null, 'Зөвхөн ARXI.VERSE-25 ангийн монитаг зохион байгуулахад: хэн хэнд бэлэг өгөхийг холбох, бэлэг өгөх хүнд таны мэдээллийг харуулах.')),
-    sec('Хэн хардаг вэ',
-      ul([
-        'Монита эхэлсний дараа танд бэлэг өгөх хүн таны нэр, утас, hint, дургүй зүйл, зургийг харна.',
-        'Сүүлийн өдөр хэн хэнийг сонгосон нь илчлэгдэнэ.',
-        'Сүүлийн өдөр оруулсан бэлгийн зургийг бүх оролцогч харна. Хэн хэнд санал өгснийг зөвхөн админ харна.',
-        'Админ бүх оролцогчийн мэдээллийг харна.',
-        'Бусад оролцогч болон гадны хүн таны мэдээллийг харахгүй.',
-      ])),
-    sec('Хаана, хэр удаан хадгалдаг вэ',
-      h('p', null, 'Google-ийн Firebase үйлчилгээнд хадгалагдана. Монита явагдаж байх үед админ алдаанаас сэргийлж нөөц хуулбар татаж болно. Монита дууссаны дараа админ оролцогчдын бүх мэдээлэл болон нөөц хуулбарыг устгана. Сайт таны Google нууц үгийг хэзээ ч харахгүй, хадгалахгүй.'),
-      h('p', null, 'Сайтад алдаа гарвал засварлахын тулд алдааны тайлбар, хуудас, төхөөрөмж ба хөтчийн төрөл хадгалагдана.')),
-    sec('Таны эрх',
-      h('p', null, 'Монита эхлэхээс өмнө мэдээллээ засах боломжтой. Бүртгэлээ устгуулах бол админд хандана уу.')),
-    sec('Холбоо барих', h('p', null, contactLink()))),
-  { title: 'Хувийн мэдээллийн бодлого', wide: true });
-}
-
-function siteFooter(showPrivacy = true) {
-  const key = showPrivacy ? 'site:footer' : 'site:footer:admin';
-  return keep(key, () => h('footer', { class: 'site-foot' },
-    showPrivacy ? h('button', { class: 'linklike', type: 'button', onclick: openPrivacy }, 'Хувийн мэдээллийн бодлого') : null,
+function siteFooter() {
+  return keep('site:footer', () => h('footer', { class: 'site-foot' },
     h('span', null, 'Холбоо барих: ', contactLink())));
 }
 
@@ -780,7 +753,7 @@ function draw() {
   const wide = S.tab === 'admin' || (S.profile && (S.tab === 'home' || S.tab === 'profile'));
   screens.main.className = 'page' + (wide ? ' page-wide' : '') + (S.tab === screens.lastTab ? '' : ' page-enter');
   screens.lastTab = S.tab;
-  patch(screens.main, [tabContent(), S.tab === 'admin' ? null : winterScene('main'), siteFooter(S.tab !== 'admin')]);
+  patch(screens.main, [tabContent(), S.tab === 'admin' ? null : winterScene('main'), siteFooter()]);
   const deco = keep('bg:deco', () => svg(DECO_ART, 'bg-deco'));
   const lights = garland();
   lights.classList.remove('on-top');
@@ -1840,7 +1813,6 @@ function profileForm(p) {
       h('div', { class: 'check-row' },
         consent,
         h('label', { for: consent.id }, 'Миний мэдээллийг монита зохион байгуулахад ашиглахыг зөвшөөрч байна.')),
-      h('button', { class: 'linklike consent-more', type: 'button', onclick: openPrivacy }, 'Хувийн мэдээллийн бодлого'),
       consentErr)
     : null;
   consent.addEventListener('change', () => consent.checked && (consentErr.textContent = ''));
