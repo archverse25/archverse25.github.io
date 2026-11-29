@@ -1592,44 +1592,11 @@ async function saveUploadedAvatar(uid, file) {
 
 function photoControl() {
   const pic = h('div', { class: 'photo-pic' });
-  const input = h('input', { type: 'file', accept: 'image/*', class: 'sr-only', id: 'photo-file' });
-  const pickLabel = h('span', null, 'Зураг оруулах');
-  const pick = h('label', { class: 'btn btn-small', for: 'photo-file' }, svg(icons.upload), pickLabel);
-  const del = h('button', { class: 'btn btn-small btn-danger', type: 'button' }, 'Зураг устгах');
-  const preset = h('button', { class: 'btn btn-small', type: 'button' }, svg(icons.grid), 'Бэлэн зураг сонгох');
+  const preset = h('button', { class: 'btn btn-small', type: 'button', onclick: openAvatarPicker },
+    svg(icons.grid), 'Профайл зураг солих');
   const status = h('p', { class: 'muted small', role: 'status' });
-  const actions = h('div', { class: 'actions' }, preset, input, pick, del);
-  preset.addEventListener('click', () => openAvatarPicker());
+  const actions = h('div', { class: 'actions' }, preset);
   let last;
-
-  input.addEventListener('change', async () => {
-    const file = input.files && input.files[0];
-    input.value = '';
-    if (!file) return;
-    pick.classList.add('is-busy');
-    status.textContent = 'Зургийг бэлдэж байна…';
-    try {
-      await saveUploadedAvatar(S.user.uid, file);
-      status.textContent = '';
-      toast('Профайл зураг хадгалагдлаа');
-    } catch (e) {
-      console.error(e);
-      status.textContent = '';
-      toast(errText(e, e.message || 'Зураг хадгалж чадсангүй'), 'error');
-    } finally {
-      pick.classList.remove('is-busy');
-    }
-  });
-  del.addEventListener('click', async () => {
-    const ok = await confirmDialog({ title: 'Профайл зургаа устгах уу?', ok: 'Устгах', danger: true });
-    if (!ok) return;
-    try {
-      await fb.deletePhoto(S.user.uid);
-      toast('Зураг устлаа');
-    } catch (e) {
-      toast(errText(e), 'error');
-    }
-  });
 
   const el = h('section', { class: 'photo-control' }, pic, h('div', { class: 'photo-side' }, actions, status));
   el.sync = () => {
@@ -1639,10 +1606,7 @@ function photoControl() {
     if (key === last) return;
     last = key;
     pic.replaceChildren(avatar(S.profile, photo, 'avatar-lg'));
-    pickLabel.textContent = photo ? 'Зураг солих' : 'Зураг оруулах';
-    pick.style.display = locked ? 'none' : '';
     preset.style.display = locked ? 'none' : '';
-    del.style.display = locked || !photo ? 'none' : '';
     status.textContent = locked ? 'Монита явагдаж байх үед зургаа солих боломжгүй.' : '';
   };
   return el;
@@ -1672,6 +1636,15 @@ async function openAvatarPicker() {
   const upload = h('button', { class: 'avatar-opt avatar-upload', type: 'button', onclick: () => fileInput.click() },
     svg(icons.upload), h('span', null, 'Зураг оруулах'));
   const status = h('span', { class: 'sr-only', role: 'status' });
+  const removePhoto = current ? h('button', {
+    class: 'btn btn-small btn-danger',
+    type: 'button',
+    onclick: async () => {
+      if (saving) return;
+      const ok = await confirmDialog({ title: 'Профайл зургаа устгах уу?', ok: 'Устгах', danger: true });
+      if (ok) await save(() => fb.deletePhoto(uid), 'Зураг устлаа', 'Зураг устгаж чадсангүй');
+    },
+  }, 'Зураг устгах') : null;
   const pageLabel = h('span', { class: 'avatar-page-label', role: 'status' });
   const previous = h('button', { class: 'btn btn-small', type: 'button', onclick: () => showPage(page - 1) }, 'Өмнөх');
   const next = h('button', { class: 'btn btn-small', type: 'button', onclick: () => showPage(page + 1) }, 'Дараах');
@@ -1680,22 +1653,23 @@ async function openAvatarPicker() {
     previous.disabled = saving || page === 0;
     next.disabled = saving || page === pageCount - 1;
     fileInput.disabled = saving;
+    if (removePhoto) removePhoto.disabled = saving;
     grid.setAttribute('aria-busy', String(saving));
     for (const button of grid.querySelectorAll('.avatar-opt')) button.disabled = saving;
   }
 
-  async function save(writePhoto) {
+  async function save(writePhoto, success = 'Профайл зураг хадгалагдлаа', error = 'Зураг хадгалж чадсангүй') {
     if (saving) return;
     saving = true;
     status.textContent = 'Зургийг хадгалж байна…';
     updateControls();
     try {
       await writePhoto();
-      toast('Профайл зураг хадгалагдлаа');
+      toast(success);
       close();
     } catch (e) {
       console.error(e);
-      toast(errText(e, e.message || 'Зураг хадгалж чадсангүй'), 'error');
+      toast(errText(e, e.message || error), 'error');
       saving = false;
       status.textContent = '';
       updateControls();
@@ -1721,7 +1695,9 @@ async function openAvatarPicker() {
   const pager = pageCount > 1
     ? h('div', { class: 'avatar-pages', role: 'group', 'aria-label': 'Бэлэн зургийн хуудсууд' }, previous, pageLabel, next)
     : null;
-  close = openDialog(h('div', { class: 'avatar-picker' }, pager, grid, fileInput, status), { title: 'Профайл зураг сонгох', wide: true });
+  const photoActions = removePhoto ? h('div', { class: 'dialog-actions' }, removePhoto) : null;
+  close = openDialog(h('div', { class: 'avatar-picker' }, pager, grid, photoActions, fileInput, status),
+    { title: 'Профайл зураг сонгох', wide: true });
 }
 
 export function normalizeCode(v) {
