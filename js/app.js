@@ -5,6 +5,7 @@ import {
 import * as fb from './fb.js?v=41';
 import { adminContent, startAdminSubs } from './admin.js?v=42';
 import { fileToAvatar, thumbFromDataUrl, fileToGiftPhoto } from './media.js?v=30';
+import { pushSupported, currentPushSubscription, enablePush, disablePush } from './push.js?v=44';
 
 // ---------- Төлөв ----------
 const S = {
@@ -120,8 +121,9 @@ function reportError(where, info) {
   }).catch(() => {});
 }
 // Гарах үед сонсогчид "эрх алга" алдаа өгдөг тул тэр үеийн алдааг бүртгэхгүй.
-function signOutNow() {
+async function signOutNow() {
   leaving = true;
+  await disablePush(S.user).catch(() => {});
   return fb.logOut();
 }
 document.addEventListener('monita:error', (ev) => reportError('харагдсан алдаа', ev.detail));
@@ -1939,11 +1941,50 @@ function adminCodeForm() {
 }
 
 // ---------- Мэдэгдэл ----------
+function pushControls() {
+  if (!pushSupported()) {
+    return h('p', { class: 'muted' }, 'Утасны мэдэгдэл авахын тулд Монита аппыг нүүр дэлгэцээсээ нээнэ үү.');
+  }
+  const status = h('p', { class: 'muted small', role: 'status' });
+  const button = h('button', { class: 'btn btn-small', type: 'button', disabled: true }, 'Утасны мэдэгдэл асаах');
+  let enabled = false;
+
+  function sync(active) {
+    enabled = active;
+    button.textContent = active ? 'Утасны мэдэгдэл унтраах' : 'Утасны мэдэгдэл асаах';
+    button.disabled = false;
+  }
+
+  currentPushSubscription().then((sub) => sync(!!sub), () => sync(false));
+  button.addEventListener('click', async () => {
+    const user = S.user;
+    button.disabled = true;
+    status.textContent = '';
+    try {
+      if (enabled) await disablePush(user);
+      else await enablePush(user);
+      sync(!enabled);
+    } catch (error) {
+      console.warn('push', error);
+      status.textContent = Notification.permission === 'denied'
+        ? 'Утас эсвэл хөтчийн тохиргооноос Монитагийн мэдэгдлийг зөвшөөрнө үү.'
+        : 'Мэдэгдлийн тохиргоог хадгалж чадсангүй. Дахин оролдоно уу.';
+      button.disabled = false;
+    }
+  });
+
+  return h('section', { class: 'panel' },
+    h('h2', { class: 'h-section' }, 'Утасны мэдэгдэл'),
+    h('p', { class: 'muted' }, 'Шинэ мэдэгдэл болон нэргүй захидал ирэхэд утсанд сануулна.'),
+    h('div', { class: 'actions' }, button), status);
+}
+
 function notificationsContent() {
   const seen = S.seenAtOpen;
   const list = S.notifications;
   return [
     h('header', { class: 'page-head' }, h('h1', { class: 'h-display' }, 'Мэдэгдэл')),
+    keep('notifications:push:' + S.user.uid, pushControls),
     list.length
       ? h('ol', { class: 'notes' }, list.map((n) =>
         h('li', { class: 'notice' + (toMillis(n.createdAt) > seen ? ' fresh' : '') },
