@@ -437,10 +437,10 @@ function statsPanel(users, thumbs) {
           h('span', { class: 'meter-track', 'aria-hidden': 'true' }, h('span', { class: 'meter-bar', style: { width: `${(r.total / max) * 100}%` } })),
           h('span', { class: 'meter-fig' }, detail));
       }))),
-    h('div', { class: 'stats-block' },
-      noPhoto.length
-        ? h('ul', { class: 'chip-list' }, noPhoto.map((u) => h('li', { class: 'chip' }, shortName(u))))
-        : h('p', { class: 'muted' }, 'Бүх оролцогч профайл зурагтай.')));
+    noPhoto.length
+      ? h('div', { class: 'stats-block' },
+          h('ul', { class: 'chip-list' }, noPhoto.map((u) => h('li', { class: 'chip' }, shortName(u)))))
+      : null);
 }
 
 // ---------- Монита удирдлага ----------
