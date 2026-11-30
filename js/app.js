@@ -922,7 +922,7 @@ function signInBlock() {
       const silent = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/user-cancelled'];
       if (!silent.includes(e.code)) err.textContent = errText(e, 'Нэвтрэхэд алдаа гарлаа');
       if (!embedded && fb.isStandalone()) {
-        browserHelp.append(inAppNotice('Апп дотор нэвтрэлт дуусахгүй байвал дахин оролдох эсвэл Chrome, Safari хөтчөөр нээгээрэй.'));
+        browserHelp.append(inAppNotice('Апп дотор Google нэвтрэлт дууссангүй.'));
       }
     } finally {
       btn.disabled = false;
@@ -931,12 +931,16 @@ function signInBlock() {
   return block;
 }
 
-function inAppNotice(message = 'Messenger, Facebook зэрэг апп доторх хөтөч Google-ээр нэвтрэхийг хориглодог. Линкийг Chrome эсвэл Safari хөтчөөр нээнэ үү.') {
+function inAppNotice(message = 'Instagram, Messenger, Facebook-ийн дотоод хөтөч Google-ээр нэвтрэхийг хязгаарладаг.') {
   const url = location.origin + location.pathname;
   const android = /Android/i.test(navigator.userAgent);
   const urlText = h('code', { class: 'inapp-url' }, url);
-  return h('div', { class: 'inapp' },
-    h('p', null, message),
+  const warningIcon = svg('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 4.7 2.8 18a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.7a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/></svg>', 'inapp-icon');
+  return h('aside', { class: 'inapp', 'aria-label': 'Нэвтрэх анхааруулга' },
+    h('div', { class: 'inapp-heading' }, warningIcon,
+      h('div', null, h('p', { class: 'inapp-kicker' }, 'Анхааруулга'),
+        h('h2', { class: 'inapp-title' }, 'Хөтчөөр нээгээд нэвтэрнэ үү'))),
+    h('p', { class: 'inapp-message' }, message, ' Сайтыг Chrome эсвэл Safari дээр нээгээд Google-ээр нэвтэрнэ үү.'),
     urlText,
     h('div', { class: 'inapp-actions' },
       android
