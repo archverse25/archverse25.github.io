@@ -1,10 +1,10 @@
 import {
   h, svg, icons, GIFT_MINI, HERO_ART, DECO_ART, WINTER_SCENE, ensureMotifSprite, motif, setMotif, burst, toast, openDialog, confirmDialog, shortName, genderLabel, fmtPhone, fmtDate, initial, normDay, parseDay, fmtDay, fmtMoney,
   toMillis, errText,
-} from './ui.js?v=46';
-import * as fb from './fb.js?v=46';
-import { adminContent, startAdminSubs } from './admin.js?v=46';
-import { fileToAvatar, thumbFromDataUrl, fileToGiftPhoto } from './media.js?v=46';
+} from './ui.js?v=47';
+import * as fb from './fb.js?v=47';
+import { adminContent, startAdminSubs } from './admin.js?v=47';
+import { fileToAvatar, thumbFromDataUrl, fileToGiftPhoto } from './media.js?v=47';
 
 // ---------- Төлөв ----------
 const S = {
@@ -196,7 +196,15 @@ function installPanel() {
       }, 'Суулгах')),
     ];
   } else if (IS_IOS) {
-    body = [h('p', { class: 'muted' }, 'Safari-ийн доод талын «Хуваалцах» товч (□↑) → «Add to Home Screen» (Нүүр дэлгэцэнд нэмэх) гэснийг дарна.')];
+    // iPhone дээр сайт өөрөө суулгах товч гаргаж чадахгүй (Apple зөвшөөрдөггүй), зөвхөн заавар.
+    body = [
+      h('p', { class: 'muted' }, 'Нүүр дэлгэцэнд Монитагийн икон нэмэгдэж, апп шиг нээгдэнэ. Safari-аар:'),
+      h('ol', { class: 'install-steps' },
+        h('li', null, 'Хаягийн мөрний хажуугийн гурван цэг (•••) товчийг дарна'),
+        h('li', null, '«Хуваалцах» (□↑) гэснийг сонгоно'),
+        h('li', null, '«Add to Home Screen» (Нүүр дэлгэцэнд нэмэх) → «Add»')),
+      h('p', { class: 'muted small' }, 'Хуучин iPhone дээр «Хуваалцах» (□↑) товч доод талд шууд харагддаг.'),
+    ];
   } else {
     body = [h('p', { class: 'muted' }, 'Хөтчийн цэс (⋮) → «Add to Home screen» эсвэл «Install app» гэснийг сонгоно.')];
   }
@@ -1565,7 +1573,7 @@ function profileContent() {
 }
 
 async function saveInitialAvatar(user) {
-  const { AVATARS } = await import('./avatars.js?v=46');
+  const { AVATARS } = await import('./avatars.js?v=47');
   const avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
   if (!avatar) return;
 
@@ -1629,7 +1637,7 @@ function photoControl() {
 async function openAvatarPicker() {
   let list;
   try {
-    ({ AVATARS: list } = await import('./avatars.js?v=46'));
+    ({ AVATARS: list } = await import('./avatars.js?v=47'));
   } catch (e) {
     toast(errText(e, 'Зургуудыг ачаалж чадсангүй'), 'error');
     return;

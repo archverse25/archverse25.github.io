@@ -1165,3 +1165,7 @@ textarea[name='wishes'] { background-image: var(--svg-gift); background-repeat: 
 .scene-sleigh { animation: sleigh-bob 4s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
 @keyframes sleigh-bob { from { transform: translate(0, 0) rotate(-2deg); } to { transform: translate(-14px, 6px) rotate(1deg); } }
 @media (prefers-reduced-motion: reduce) { .scene-sleigh { animation: none; } }
+
+/* Утсандаа суулгах: алхмууд */
+.install-steps { margin: 10px 0 8px; padding-left: 1.4em; display: grid; gap: 6px; line-height: 1.45; }
+.install-steps li::marker { color: var(--cyan); font-weight: 600; }
