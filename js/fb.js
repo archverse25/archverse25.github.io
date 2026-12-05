@@ -1,11 +1,11 @@
 // Firebase холболт ба өгөгдлийн бүх үйлдэл.
 import {
-  initializeApp, getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut,
+  initializeApp, getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut,
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   doc, collection, query, where, onSnapshot, getDoc, getDocs, getDocFromCache, setDoc,
   deleteDoc, writeBatch, serverTimestamp, terminate, clearIndexedDbPersistence,
-} from '../vendor/firebase.js?v=50';
-import { firebaseConfig } from './config.js?v=50';
+} from '../vendor/firebase.js?v=51';
+import { firebaseConfig } from './config.js?v=51';
 
 
 export const app = initializeApp(firebaseConfig);
@@ -23,11 +23,18 @@ export const onUser = (cb) => onAuthStateChanged(auth, cb);
 export const isStandalone = () =>
   (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 
+// iPhone-ийн хөтчүүд (ялангуяа Chrome) popup-ыг шинэ таб болгож, буцааж холбогдож чадалгүй гацдаг.
+// Нэвтрэлтийн туслах файлууд манай домэйн дээр (/__/auth/) байгаа үед redirect арга найдвартай.
+const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const SAME_ORIGIN_AUTH = firebaseConfig.authDomain === location.host;
+export const usesRedirect = IOS && SAME_ORIGIN_AUTH;
 export function signIn() {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
+  if (usesRedirect) return signInWithRedirect(auth, provider);
   return signInWithPopup(auth, provider);
 }
+export const redirectResult = () => getRedirectResult(auth);
 
 export async function logOut() {
   await signOut(auth);
