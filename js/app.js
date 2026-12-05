@@ -1,10 +1,10 @@
 import {
   h, svg, icons, GIFT_MINI, HERO_ART, DECO_ART, WINTER_SCENE, ensureMotifSprite, motif, setMotif, burst, toast, openDialog, confirmDialog, shortName, genderLabel, fmtPhone, fmtDate, initial, normDay, parseDay, fmtDay, fmtMoney,
   toMillis, errText,
-} from './ui.js?v=47';
-import * as fb from './fb.js?v=47';
-import { adminContent, startAdminSubs } from './admin.js?v=47';
-import { fileToAvatar, thumbFromDataUrl, fileToGiftPhoto } from './media.js?v=47';
+} from './ui.js?v=48';
+import * as fb from './fb.js?v=48';
+import { adminContent, startAdminSubs } from './admin.js?v=48';
+import { fileToAvatar, thumbFromDataUrl, fileToGiftPhoto } from './media.js?v=48';
 
 // ---------- Төлөв ----------
 const S = {
@@ -173,42 +173,147 @@ window.addEventListener('appinstalled', () => {
 const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const IS_MOBILE = IS_IOS || /Android/i.test(navigator.userAgent);
 
-function installPanel() {
-  if (fb.isStandalone()) return null;
-  if (!installEvt && !IS_MOBILE) return null;
-  let body;
+// iPhone-д сайт өөрөө "Нүүр дэлгэцэнд нэмэх" цонхыг нээж чадахгүй (Apple зөвшөөрдөггүй).
+// Тиймээс "Суулгах" товч Android-д шууд суулгана, iPhone-д алхам алхмаар заавар нээнэ.
+const IOS_CHROME_LIKE = /CriOS|EdgiOS/.test(navigator.userAgent);
+const IOS_NO_A2HS = /FxiOS|OPiOS|GSA\//.test(navigator.userAgent);
+const INSTALL_DISMISS_KEY = 'monita:install:dismissed';
+const G = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const IG = {
+  dots: G('<circle cx="12" cy="12" r="9.5"/><circle cx="7.6" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="16.4" cy="12" r="1" fill="currentColor"/>'),
+  share: G('<path d="M8 9H6.5A1.5 1.5 0 0 0 5 10.5v9A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 17.5 9H16"/><path d="M12 15V3"/><path d="M8.5 6.5 12 3l3.5 3.5"/>'),
+  add: G('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/>'),
+  ok: G('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m8 12.5 2.7 2.7L16.5 9"/>'),
+  kebab: G('<circle cx="12" cy="5.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="18.5" r="1.3" fill="currentColor"/>'),
+  phone: G('<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M12 7.5v7M9 11.5l3 3 3-3"/>'),
+  safari: G('<circle cx="12" cy="12" r="9.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>'),
+};
+
+function canOfferInstall() {
+  return !fb.isStandalone() && (!!installEvt || IS_MOBILE);
+}
+function installDismissed() {
+  try {
+    return Date.now() - Number(localStorage.getItem(INSTALL_DISMISS_KEY) || 0) < 3 * 86400000;
+  } catch (_) {
+    return false;
+  }
+}
+async function startInstall() {
   if (installEvt) {
-    body = [
-      h('p', { class: 'muted' }, 'Нүүр дэлгэцэнд Монитагийн икон нэмэгдэж, апп шиг нээгдэнэ.'),
-      h('div', { class: 'actions' }, h('button', {
-        class: 'btn btn-primary btn-small', type: 'button', onclick: async () => {
-          const ev = installEvt;
-          if (!ev) return;
-          ev.prompt();
-          try {
-            await ev.userChoice;
-          } catch (_) {
-            /* */
-          }
-          installEvt = null;
-          render();
-        },
-      }, 'Суулгах')),
+    const ev = installEvt;
+    ev.prompt();
+    try {
+      await ev.userChoice;
+    } catch (_) {
+      /* */
+    }
+    installEvt = null;
+    render();
+    return;
+  }
+  openInstallGuide();
+}
+
+function guideStep(n, glyph, title, note) {
+  return h('li', { class: 'ig-step' },
+    h('span', { class: 'ig-glyph', 'data-n': String(n) }, svg(glyph)),
+    h('span', { class: 'ig-text' }, h('b', null, title), note ? h('small', null, note) : null));
+}
+function copyLinkButton() {
+  const url = location.origin + location.pathname;
+  return h('button', {
+    class: 'btn btn-ghost', type: 'button', onclick: async () => {
+      try {
+        await navigator.clipboard.writeText(url);
+        toast('Линк хуулагдлаа');
+      } catch (_) {
+        toast(url);
+      }
+    },
+  }, svg(icons.copy), 'Линк хуулах');
+}
+
+function openInstallGuide() {
+  const embedded = isInAppBrowser();
+  let parts;
+  let arrow = null;
+  if (IS_IOS && (embedded || IOS_NO_A2HS)) {
+    parts = [
+      h('p', { class: 'ig-lead' }, embedded
+        ? 'Instagram, Messenger зэрэг аппын доторх хөтчөөс суулгах боломжгүй. Эхлээд Safari-д нээнэ үү.'
+        : 'Энэ хөтчөөс суулгах боломжгүй. Safari-д нээгээд суулгана уу.'),
+      h('ol', { class: 'ig-steps' },
+        guideStep(1, IG.dots, 'Дээд талын ••• цэсийг дарна', '«Open in browser» эсвэл «Safari-д нээх»-ийг сонгоно'),
+        guideStep(2, IG.safari, 'Safari дээр нэвтэрсний дараа «Суулгах»-ыг дарна', 'Эсвэл доорх товчоор линкээ хуулж Safari-д тавина')),
+      h('div', { class: 'dialog-actions' }, copyLinkButton()),
     ];
   } else if (IS_IOS) {
-    // iPhone дээр сайт өөрөө суулгах товч гаргаж чадахгүй (Apple зөвшөөрдөггүй), зөвхөн заавар.
-    body = [
-      h('p', { class: 'muted' }, 'Нүүр дэлгэцэнд Монитагийн икон нэмэгдэж, апп шиг нээгдэнэ. Safari-аар:'),
-      h('ol', { class: 'install-steps' },
-        h('li', null, 'Хаягийн мөрний хажуугийн гурван цэг (•••) товчийг дарна'),
-        h('li', null, '«Хуваалцах» (□↑) гэснийг сонгоно'),
-        h('li', null, '«Add to Home Screen» (Нүүр дэлгэцэнд нэмэх) → «Add»')),
-      h('p', { class: 'muted small' }, 'Хуучин iPhone дээр «Хуваалцах» (□↑) товч доод талд шууд харагддаг.'),
+    const steps = IOS_CHROME_LIKE
+      ? [
+        guideStep(1, IG.share, 'Хаягийн мөрний «Хуваалцах» (□↑) товч', 'Хаягийн мөрний баруун талд байна'),
+        guideStep(2, IG.add, '«Add to Home Screen»', 'Харагдахгүй бол жагсаалтаа доош гүйлгэнэ'),
+        guideStep(3, IG.ok, '«Add» дарна', 'Нүүр дэлгэцэнд Монитагийн икон гарч ирнэ'),
+      ]
+      : [
+        guideStep(1, IG.dots, 'Safari-ийн ••• товчийг дарна', 'Хаягийн мөрний хажууд. Хуучин iPhone-д шууд □↑ товч байдаг'),
+        guideStep(2, IG.share, '«Хуваалцах» (□↑)-ыг сонгоно'),
+        guideStep(3, IG.add, '«Add to Home Screen»', 'Харагдахгүй бол жагсаалтаа доош гүйлгэнэ'),
+        guideStep(4, IG.ok, '«Add» дарна', 'Нүүр дэлгэцэнд Монитагийн икон гарч ирнэ'),
+      ];
+    parts = [
+      h('p', { class: 'ig-lead' }, 'iPhone дээр 4 товшилтоор суулгана:'),
+      h('ol', { class: 'ig-steps' }, steps),
+      h('p', { class: 'ig-note' }, 'Суулгасны дараа икон дээр дараад Google-ээр дахин нэвтэрнэ.'),
     ];
+    if (!IOS_CHROME_LIKE) arrow = h('div', { class: 'ig-arrow', 'aria-hidden': 'true' }, h('span', null, 'Safari-ийн ••• товч энд'), svg(G('<path d="M12 4v15M6 13l6 6 6-6"/>')));
   } else {
-    body = [h('p', { class: 'muted' }, 'Хөтчийн цэс (⋮) → «Add to Home screen» эсвэл «Install app» гэснийг сонгоно.')];
+    const android = /Android/i.test(navigator.userAgent);
+    parts = embedded
+      ? [
+        h('p', { class: 'ig-lead' }, 'Аппын доторх хөтчөөс суулгах боломжгүй. Chrome-оор нээгээд суулгана уу.'),
+        h('div', { class: 'dialog-actions' },
+          android ? h('a', { class: 'btn btn-primary', href: `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end` }, 'Chrome-оор нээх') : null,
+          copyLinkButton()),
+      ]
+      : [
+        h('p', { class: 'ig-lead' }, 'Chrome дээр 3 товшилтоор суулгана:'),
+        h('ol', { class: 'ig-steps' },
+          guideStep(1, IG.kebab, 'Баруун дээд ⋮ цэсийг дарна'),
+          guideStep(2, IG.phone, '«Install app» эсвэл «Add to Home screen»'),
+          guideStep(3, IG.ok, '«Install» дарна', 'Нүүр дэлгэцэнд Монитагийн икон гарч ирнэ')),
+      ];
   }
-  return h('section', { class: 'panel install-panel' }, h('h2', { class: 'h-section' }, 'Утсандаа суулгах'), body);
+  openDialog(h('div', { class: 'ig' }, parts, arrow), { title: 'Монитаг утсандаа суулгах' });
+  const dlg = document.querySelector('dialog.dialog:last-of-type');
+  if (dlg) dlg.classList.add('install-guide');
+}
+
+function installPanel() {
+  if (!canOfferInstall()) return null;
+  return h('section', { class: 'panel install-panel' },
+    h('h2', { class: 'h-section' }, 'Утсандаа суулгах'),
+    h('p', { class: 'muted' }, 'Нүүр дэлгэцэнд Монитагийн икон нэмэгдэж, апп шиг нэг товшилтоор нээгдэнэ.'),
+    h('div', { class: 'actions' }, h('button', { class: 'btn btn-primary btn-small', type: 'button', onclick: startInstall }, 'Суулгах')));
+}
+
+// Нэвтэрсэн хүнд нүүр хуудсан дээр санал болгоно; хаавал 3 хоног гарахгүй.
+function installBanner() {
+  if (!S.user || !S.profile || S.tab !== 'home' || !IS_MOBILE || !canOfferInstall() || installDismissed()) return null;
+  return keep('install:banner', () => h('aside', { class: 'install-banner', 'aria-label': 'Утсандаа суулгах' },
+    h('img', { src: 'icons/icon-192.png', alt: '', width: 44, height: 44 }),
+    h('div', { class: 'ib-text' }, h('b', null, 'Монитаг утсандаа суулгах уу?'), h('span', null, 'Нүүр дэлгэцээс нэг товшилтоор нээгдэнэ')),
+    h('button', { class: 'btn btn-primary', type: 'button', onclick: startInstall }, 'Суулгах'),
+    h('button', {
+      class: 'icon-btn', type: 'button', 'aria-label': 'Хаах', onclick: () => {
+        try {
+          localStorage.setItem(INSTALL_DISMISS_KEY, String(Date.now()));
+        } catch (_) {
+          /* */
+        }
+        render();
+      },
+    }, svg(icons.close))));
 }
 
 // ---------- Нэвтрэлтийн урсгал ----------
@@ -765,7 +870,7 @@ function draw() {
   const deco = keep('bg:deco', () => svg(DECO_ART, 'bg-deco'));
   const lights = garland();
   lights.classList.remove('on-top');
-  patch(root, [topbar(tabs), lights, screens.main, tabbar(tabs), deco]);
+  patch(root, [topbar(tabs), lights, screens.main, installBanner(), tabbar(tabs), deco]);
   if (S.tab === 'home') markLettersSeen();
 }
 
@@ -1573,7 +1678,7 @@ function profileContent() {
 }
 
 async function saveInitialAvatar(user) {
-  const { AVATARS } = await import('./avatars.js?v=47');
+  const { AVATARS } = await import('./avatars.js?v=48');
   const avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
   if (!avatar) return;
 
@@ -1637,7 +1742,7 @@ function photoControl() {
 async function openAvatarPicker() {
   let list;
   try {
-    ({ AVATARS: list } = await import('./avatars.js?v=47'));
+    ({ AVATARS: list } = await import('./avatars.js?v=48'));
   } catch (e) {
     toast(errText(e, 'Зургуудыг ачаалж чадсангүй'), 'error');
     return;
