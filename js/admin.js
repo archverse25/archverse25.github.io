@@ -1,7 +1,7 @@
-import { h, svg, icons, toast, confirmDialog, openDialog, shortName, fullName, fmtDate, toMillis, errText, normDay, nextIsoDay, isoDay, parseDay } from './ui.js?v=51';
-import * as fb from './fb.js?v=51';
-import { makeMatching, validateMatching, validateCycle, matchReport, planRemoval, plannedGoldenCount, yearOf, isGolden, giverOf } from './matching.js?v=51';
-import { fileToPages } from './media.js?v=51';
+import { h, svg, icons, toast, confirmDialog, openDialog, shortName, fullName, fmtDate, toMillis, errText, normDay, nextIsoDay, isoDay, parseDay } from './ui.js?v=52';
+import * as fb from './fb.js?v=52';
+import { makeMatching, validateMatching, validateCycle, matchReport, planRemoval, plannedGoldenCount, yearOf, isGolden, giverOf } from './matching.js?v=52';
+import { fileToPages } from './media.js?v=52';
 
 export function startAdminSubs(S, render, loud) {
   fb.ensureConfig().catch(loud('config'));
@@ -25,10 +25,6 @@ export function startAdminSubs(S, render, loud) {
     S.admin.admins = list.sort((a, b) => toMillis(a.createdAt) - toMillis(b.createdAt));
     render();
   }, () => {});
-  const u6 = fb.watch.allVotes((list) => {
-    S.admin.votes = list;
-    render();
-  }, () => {});
   const u7 = fb.watch.allErrors((list) => {
     S.admin.errors = list;
     render();
@@ -39,7 +35,6 @@ export function startAdminSubs(S, render, loud) {
     u3();
     u4();
     u5();
-    u6();
     u7();
   };
 }
@@ -115,8 +110,7 @@ function reminders(S) {
     }
     if (days.length && days.some((d) => !d.date)) out.push({ text: 'Зарим өдрийн огноо оруулаагүй байна. Огноотой бол өдөр солих сануулга гарна.', go: 'monita', label: 'Өдрүүд рүү' });
     if (!c.finalDay && c.finalAt && now >= c.finalAt) out.push({ text: 'Сүүлийн өдрийн хугацаа боллоо. Сүүлийн өдрийг идэвхжүүлнэ үү.', go: 'monita', label: 'Монита хэсэг рүү' });
-    if (c.finalDay && c.voting !== 'closed') out.push({ text: `Шилдэг бэлгийн санал хураалт явагдаж байна (${(S.admin.votes || []).length} санал). Дуусмагц дүнг зарлаарай.`, go: 'monita', label: 'Санал хураалт' });
-    if (c.finalDay && c.voting === 'closed') out.push({ text: 'Монита дууссан бол хувийн мэдээллийн бодлогын дагуу оролцогчдын мэдээллийг устгаарай.', go: 'monita', label: 'Устгах хэсэг рүү' });
+    if (c.finalDay) out.push({ text: 'Монита дууссан бол хувийн мэдээллийн бодлогын дагуу оролцогчдын мэдээллийг устгаарай.', go: 'monita', label: 'Устгах хэсэг рүү' });
     if (!c.adminLocked) out.push({ text: 'Админ код нээлттэй байна. Бүх админ нэмэгдсэн бол хаагаарай.', go: 'monita', label: 'Админууд' });
   }
   const recent = (S.admin.errors || []).filter((e) => now - toMillis(e.at) < 86400000 && !isForeignError(e)).length;
@@ -316,7 +310,7 @@ async function exportExcel(ctx, btn) {
   if (!users.length) return toast('Оролцогч алга байна.');
   btn.disabled = true;
   try {
-    const XLSX = await import('../vendor/xlsx.js?v=51');
+    const XLSX = await import('../vendor/xlsx.js?v=52');
     const byId = byIdMap(S);
     const assign = S.admin.assign;
     const active = S.config.state === 'active';
@@ -512,7 +506,7 @@ function monitaSection(ctx) {
   days.sync();
   const sched = ctx.keep('admin:schedule', () => schedulePanel(ctx));
   sched.sync();
-  return [status, active && c.finalDay ? votePanel(ctx) : null, sched, days, adminsPanel(ctx), backupPanel(ctx), wipePanel(ctx)];
+  return [status, sched, days, adminsPanel(ctx), backupPanel(ctx), wipePanel(ctx)];
 }
 
 // ---------- Нөөц хуулбар ----------
@@ -587,65 +581,6 @@ function backupPanel(ctx) {
     h('p', { class: 'muted' }, 'Холболт, өдрүүд, оролцогчдын мэдээлэл, захидлыг нэг файлаар татна. Санамсаргүй устгал эсвэл алдаа гарвал энэ файлаас сэргээнэ. Монита эхэлсний дараа болон чухал өөрчлөлтийн өмнө татаж аваарай.'),
     h('p', { class: 'note' }, 'Файлд оролцогчдын хувийн мэдээлэл бий. Бусдад бүү дамжуул, монита дууссаны дараа устгаарай.'),
     h('div', { class: 'actions' }, dl, pick), file);
-}
-
-// Шилдэг бэлгийн санал хураалт: явц, дүн зарлах.
-function voteTally(S) {
-  const entries = new Set((S.gifts || []).map((g) => g.id));
-  const counts = {};
-  for (const v of S.admin.votes || []) if (entries.has(v.entry)) counts[v.entry] = (counts[v.entry] || 0) + 1;
-  return Object.entries(counts).sort((a, b) => b[1] - a[1]);
-}
-function votePanel(ctx) {
-  const { S } = ctx;
-  const c = S.config;
-  const open = c.voting !== 'closed';
-  const byId = byIdMap(S);
-  const tally = voteTally(S);
-  const totalVotes = tally.reduce((s, [, n]) => s + n, 0);
-  const nm = (id) => (byId[id] ? shortName(byId[id]) : '—');
-  const btn = h('button', { class: 'btn ' + (open ? 'btn-primary' : 'btn-ghost'), type: 'button', disabled: open && !tally.length },
-    open ? 'Санал хураалтыг хааж дүнг зарлах' : 'Дүнг нууж санал хураалтыг дахин нээх');
-  btn.addEventListener('click', async () => {
-    if (open) {
-      const top = tally.length ? tally[0][1] : 0;
-      const winners = tally.filter(([, n]) => n === top && n > 0);
-      const ok = await confirmDialog({
-        title: 'Дүнг зарлах уу?',
-        body: `Шилдэг бэлэг: ${winners.map(([id]) => `${nm(giverOf(S.admin.assign, id))} → ${nm(id)}`).join(', ')} (${top} санал). Санал хураалт хаагдана.`,
-        ok: 'Зарлах',
-      });
-      if (!ok) return;
-      btn.disabled = true;
-      try {
-        await fb.updateConfig({
-          voting: 'closed',
-          giftWinner: { entries: winners.map(([id, n]) => ({ id, votes: n, giver: nm(giverOf(S.admin.assign, id)), receiver: nm(id) })), total: totalVotes },
-        });
-        toast('Дүн зарлагдлаа');
-      } catch (e) {
-        toast(errText(e), 'error');
-        btn.disabled = false;
-      }
-    } else {
-      btn.disabled = true;
-      try {
-        await fb.updateConfig({ voting: 'open', giftWinner: null });
-        toast('Санал хураалт дахин нээгдлээ');
-      } catch (e) {
-        toast(errText(e), 'error');
-        btn.disabled = false;
-      }
-    }
-  });
-  return h('section', { class: 'panel' },
-    h('h2', { class: 'h-section' }, 'Шилдэг бэлэг'),
-    h('p', { class: 'muted' }, `${(S.gifts || []).length} зураг, ${totalVotes} санал. ${open ? 'Санал хураалт явагдаж байна.' : 'Дүн зарлагдсан.'}`),
-    tally.length
-      ? h('ol', { class: 'vote-list' }, tally.slice(0, 10).map(([id, n]) =>
-        h('li', null, h('span', null, `${nm(giverOf(S.admin.assign, id))} → ${nm(id)}`), h('b', null, `${n} санал`))))
-      : null,
-    h('div', { class: 'actions' }, btn));
 }
 
 // 'YYYY-MM-DDTHH:MM' (орон нутгийн цаг) ↔ мс

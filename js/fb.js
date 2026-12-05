@@ -4,8 +4,8 @@ import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   doc, collection, query, where, onSnapshot, getDoc, getDocs, getDocFromCache, setDoc,
   deleteDoc, writeBatch, serverTimestamp, terminate, clearIndexedDbPersistence,
-} from '../vendor/firebase.js?v=51';
-import { firebaseConfig } from './config.js?v=51';
+} from '../vendor/firebase.js?v=52';
+import { firebaseConfig } from './config.js?v=52';
 
 
 export const app = initializeApp(firebaseConfig);
@@ -124,28 +124,16 @@ export const watch = {
     }, err),
   allNotifications: (cb, err) =>
     onSnapshot(collection(db, 'notifications'), (qs) => cb(qs.docs.map((d) => ({ id: d.id, ...d.data(est) }))), err),
-  // Сүүлийн өдрийн бэлгийн зургууд (бүгдэд), миний санал, уншсан төлөв.
-  gifts: (cb, err) =>
-    onSnapshot(collection(db, 'gifts'), (qs) => cb(qs.docs.map((d) => ({ id: d.id, ...d.data(est) }))), err),
-  myVote: (uid, cb, err) => watchDoc(doc(db, 'votes', uid), cb, err),
+  // Уншсан төлөв.
   reads: (uid, cb, err) => watchDoc(doc(db, 'reads', uid), cb, err),
   allErrors: (cb, err) =>
     onSnapshot(collection(db, 'errors'), (qs) => cb(qs.docs.map((d) => ({ id: d.id, ...d.data(est) }))), err),
-  allVotes: (cb, err) =>
-    onSnapshot(collection(db, 'votes'), (qs) => cb(qs.docs.map((d) => ({ id: d.id, entry: d.data().entry }))), err),
   // Код өөрөө харагдахгүй: зөвхөн имэйл, огноо.
   allAdmins: (cb, err) =>
     onSnapshot(collection(db, 'admins'), (qs) => cb(qs.docs.map((d) => ({ id: d.id, email: d.data().email, createdAt: d.data(est).createdAt }))), err),
 };
 
 export const removeAdmin = (uid) => deleteDoc(doc(db, 'admins', uid));
-
-// ---------- Шилдэг бэлэг ----------
-export const saveGift = (uid, data, ratio, caption) =>
-  setDoc(doc(db, 'gifts', uid), { data, ratio, caption: caption || '', createdAt: serverTimestamp() });
-export const deleteGift = (uid) => deleteDoc(doc(db, 'gifts', uid));
-export const vote = (uid, entry) => setDoc(doc(db, 'votes', uid), { entry, createdAt: serverTimestamp() });
-export const unvote = (uid) => deleteDoc(doc(db, 'votes', uid));
 
 // ---------- Алдааны бүртгэл ----------
 // Хэрэглэгч бүр хамгийн ихдээ 50 бичлэгтэй: ижил алдаа давтагдвал нэг бичлэгээ шинэчилнэ.

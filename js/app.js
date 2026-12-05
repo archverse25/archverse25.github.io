@@ -1,10 +1,10 @@
 import {
   h, svg, icons, GIFT_MINI, HERO_ART, DECO_ART, WINTER_SCENE, ensureMotifSprite, motif, setMotif, burst, toast, openDialog, confirmDialog, shortName, genderLabel, fmtPhone, fmtDate, initial, normDay, parseDay, fmtDay, fmtMoney,
   toMillis, errText,
-} from './ui.js?v=51';
-import * as fb from './fb.js?v=51';
-import { adminContent, startAdminSubs } from './admin.js?v=51';
-import { fileToAvatar, thumbFromDataUrl, fileToGiftPhoto } from './media.js?v=51';
+} from './ui.js?v=52';
+import * as fb from './fb.js?v=52';
+import { adminContent, startAdminSubs } from './admin.js?v=52';
+import { fileToAvatar, thumbFromDataUrl } from './media.js?v=52';
 
 // ---------- Төлөв ----------
 const S = {
@@ -19,8 +19,6 @@ const S = {
   giverId: undefined,
   giver: undefined,
   notifications: [],
-  gifts: [],
-  myVote: undefined,
   reads: null,
   announcements: [],
   photos: {},
@@ -337,7 +335,7 @@ fb.onUser((user) => {
     S.photos = {};
     Object.assign(S, {
       profile: undefined, isAdmin: undefined, config: undefined, assignment: undefined, targetId: undefined,
-      target: undefined, giverId: undefined, giver: undefined, notifications: [], loadError: null, reads: null, gifts: [], myVote: undefined,
+      target: undefined, giverId: undefined, giver: undefined, notifications: [], loadError: null, reads: null,
     });
     clearTimeout(profileFallback);
     render();
@@ -468,29 +466,6 @@ function onConfig() {
     stop('u:giver');
     Object.assign(S, { giverId: undefined, giver: undefined });
     syncPhotos();
-  }
-  // Шилдэг бэлгийн санал хураалт (сүүлийн өдөр).
-  if (active && c.finalDay) {
-    if (!subs.has('u:gifts')) {
-      sub('u:gifts', () => fb.watch.gifts((list) => {
-        S.gifts = list.sort((a, b) => toMillis(a.createdAt) - toMillis(b.createdAt));
-        render();
-      }, quiet(() => {
-        S.gifts = [];
-        render();
-      })));
-      sub('u:vote', () => fb.watch.myVote(S.user.uid, (v) => {
-        S.myVote = v;
-        render();
-      }, quiet(() => {
-        S.myVote = null;
-        render();
-      })));
-    }
-  } else {
-    stop('u:gifts');
-    stop('u:vote');
-    Object.assign(S, { gifts: [], myVote: undefined });
   }
 }
 
@@ -1214,11 +1189,6 @@ function homeContent() {
   patch(colL, left);
   patch(colR, right);
   out.push(keep('home:grid', () => h('div', { class: 'home-grid' }, colL, colR)));
-  if (c.finalDay) {
-    const gs = keep('gifts', giftSection);
-    gs.sync();
-    out.push(gs);
-  }
   out.push(announcementsSection());
   return out;
 }
@@ -1290,148 +1260,6 @@ function dateTile(iso) {
     h('span', { class: 'dt-month' }, `${p.mo}-р сар`),
     h('span', { class: 'dt-day' }, String(p.d)),
     h('span', { class: 'dt-week' }, p.wd));
-}
-
-// ---------- Шилдэг бэлэг ----------
-function openPhoto(src, title) {
-  openDialog(h('div', { class: 'lightbox' }, h('img', { class: 'lightbox-img', src, alt: title || 'Бэлгийн зураг' })), { title: title || 'Бэлгийн зураг', wide: true });
-}
-
-function giftSection() {
-  const intro = h('p', { class: 'muted' });
-  const winnerBox = h('div', { class: 'gift-winner-wrap' });
-  const mine = h('div', { class: 'gift-mine' });
-  const grid = h('ul', { class: 'gift-grid' });
-  const empty = h('p', { class: 'muted small' });
-  const caption = h('input', { class: 'input', maxlength: '120', placeholder: 'Бэлгийн тухай товч (заавал биш)', 'aria-label': 'Бэлгийн тухай' });
-  const fileId = 'gift-file-' + Math.random().toString(36).slice(2, 7);
-  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/heic', class: 'sr-only', id: fileId });
-  const pick = h('label', { class: 'btn btn-primary btn-small', for: fileId }, svg(icons.upload), h('span', null, 'Бэлгийн зураг оруулах'));
-  let busy = false;
-  file.addEventListener('change', async () => {
-    const f = file.files && file.files[0];
-    file.value = '';
-    if (!f || busy) return;
-    busy = true;
-    pick.classList.add('is-busy');
-    pick.lastChild.textContent = 'Хадгалж байна…';
-    try {
-      const { data, ratio } = await fileToGiftPhoto(f);
-      await fb.saveGift(S.user.uid, data, ratio, caption.value.trim());
-      burst(pick, { kinds: ['gift', 'flower', 'spark'], count: 12, spread: 90 });
-      toast('Бэлгийн зураг нэмэгдлээ');
-    } catch (e) {
-      console.error(e);
-      toast(errText(e, e.message || 'Зураг хадгалж чадсангүй'), 'error');
-    } finally {
-      busy = false;
-      pick.classList.remove('is-busy');
-      el.sync(true);
-    }
-  });
-
-  const el = h('section', { class: 'panel gifts-panel', 'aria-labelledby': 'gifts-h' },
-    h('h2', { class: 'h-section with-motif', id: 'gifts-h' }, motif('gift', 'motif-head'), 'Шилдэг бэлэг'), intro, winnerBox, mine, grid, empty, file);
-
-  let last = '';
-  el.sync = (force) => {
-    const c = S.config;
-    const open = c.voting !== 'closed';
-    const me = S.user.uid;
-    const canTake = !!S.profile;
-    const myGift = S.gifts.find((g) => g.id === me);
-    const voted = S.myVote && S.myVote.entry;
-    const win = c.giftWinner && c.giftWinner.entries ? c.giftWinner : null;
-    const key = JSON.stringify([open, canTake, voted, S.gifts.map((g) => g.id + toMillis(g.createdAt) + (g.caption || '')), win]);
-    if (key === last && !force) return;
-    last = key;
-
-    intro.textContent = open
-      ? 'Авсан бэлгийнхээ зургийг оруулаад, хамгийн гоё бэлэгт саналаа өгөөрэй. Өөрийн зурагт санал өгөх боломжгүй.'
-      : 'Санал хураалт дууслаа.';
-
-    // Ялагч
-    winnerBox.replaceChildren(...(win ? win.entries.map((w) => {
-      const g = S.gifts.find((x) => x.id === w.id);
-      return h('article', { class: 'gift-winner' },
-        g ? h('button', { class: 'gift-img-btn', type: 'button', onclick: () => openPhoto(g.data, 'Шилдэг бэлэг') },
-          h('img', { src: g.data, alt: 'Шилдэг бэлэг', style: { aspectRatio: `1 / ${g.ratio || 1}` } })) : null,
-        h('div', { class: 'gift-winner-text' },
-          h('span', { class: 'tb-badge' }, motif('gift', 'motif-inline'), 'Шилдэг бэлэг'),
-          g && g.caption ? h('p', { class: 'gift-caption' }, g.caption) : null,
-          h('dl', { class: 'day-facts' },
-            h('div', { class: 'fact' }, h('dt', null, 'Бэлэг өгсөн'), h('dd', null, w.giver || '—')),
-            h('div', { class: 'fact' }, h('dt', null, 'Хүлээн авсан'), h('dd', null, w.receiver || '—')),
-            h('div', { class: 'fact' }, h('dt', null, 'Санал'), h('dd', null, String(w.votes))))));
-    }) : []));
-
-    // Өөрийн зураг
-    mine.replaceChildren();
-    if (open && canTake) {
-      if (myGift) {
-        if (myGift.caption) caption.value = myGift.caption;
-        pick.lastChild.textContent = 'Зураг солих';
-        mine.append(h('div', { class: 'gift-mine-row' },
-          h('img', { class: 'gift-mine-img', src: myGift.data, alt: 'Таны оруулсан зураг' }),
-          h('div', { class: 'gift-mine-actions' },
-            h('p', { class: 'small' }, 'Таны оруулсан зураг'),
-            caption,
-            h('div', { class: 'actions' }, pick,
-              h('button', {
-                class: 'btn btn-small btn-ghost', type: 'button', onclick: async () => {
-                  const ok = await confirmDialog({ title: 'Зургаа устгах уу?', ok: 'Устгах', danger: true });
-                  if (!ok) return;
-                  try {
-                    await fb.deleteGift(me);
-                    toast('Зураг устлаа');
-                  } catch (e) {
-                    toast(errText(e), 'error');
-                  }
-                },
-              }, 'Устгах')))));
-      } else {
-        if (!busy) pick.lastChild.textContent = 'Бэлгийн зураг оруулах';
-        mine.append(h('div', { class: 'gift-mine-actions' }, caption, h('div', { class: 'actions' }, pick)));
-      }
-    }
-
-    // Бүх зураг
-    const list = S.gifts;
-    grid.replaceChildren(...list.map((g, i) => {
-      const own = g.id === me;
-      const isMyVote = voted === g.id;
-      let action = null;
-      if (own) action = h('span', { class: 'gift-tag' }, 'Таны зураг');
-      else if (open && canTake) {
-        action = h('button', {
-          class: 'btn btn-small ' + (isMyVote ? 'btn-primary' : 'btn-ghost'), type: 'button', 'aria-pressed': isMyVote ? 'true' : 'false',
-          onclick: async (e) => {
-            e.currentTarget.disabled = true;
-            try {
-              const btnEl = e.currentTarget;
-              if (isMyVote) await fb.unvote(me);
-              else {
-                burst(btnEl, { kinds: ['heart', 'spark'], count: 10, spread: 70 });
-                await fb.vote(me, g.id);
-              }
-            } catch (er) {
-              toast(errText(er, 'Санал өгч чадсангүй'), 'error');
-            }
-          },
-        }, isMyVote ? '✓ Таны санал' : 'Санал өгөх');
-      }
-      return h('li', { class: 'gift-card' + (isMyVote ? ' voted' : '') },
-        h('button', { class: 'gift-img-btn', type: 'button', 'aria-label': `${i + 1}-р бэлгийн зургийг томруулах`, onclick: () => openPhoto(g.data, `${i + 1}-р бэлэг`) },
-          h('img', { src: g.data, alt: g.caption || `${i + 1}-р бэлэг`, loading: 'lazy', style: { aspectRatio: `1 / ${Math.min(g.ratio || 1, 1.5)}` } })),
-        h('div', { class: 'gift-card-body' },
-          g.caption ? h('p', { class: 'gift-caption' }, g.caption) : null,
-          action));
-    }));
-    grid.hidden = !list.length;
-    empty.textContent = list.length ? '' : 'Одоогоор зураг оруулаагүй байна.';
-    empty.hidden = !!list.length;
-  };
-  return el;
 }
 
 // ---------- Хэрхэн оролцох вэ ----------
@@ -1689,7 +1517,7 @@ function profileContent() {
 }
 
 async function saveInitialAvatar(user) {
-  const { AVATARS } = await import('./avatars.js?v=51');
+  const { AVATARS } = await import('./avatars.js?v=52');
   const avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
   if (!avatar) return;
 
@@ -1753,7 +1581,7 @@ function photoControl() {
 async function openAvatarPicker() {
   let list;
   try {
-    ({ AVATARS: list } = await import('./avatars.js?v=51'));
+    ({ AVATARS: list } = await import('./avatars.js?v=52'));
   } catch (e) {
     toast(errText(e, 'Зургуудыг ачаалж чадсангүй'), 'error');
     return;
