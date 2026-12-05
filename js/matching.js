@@ -1,11 +1,12 @@
 // Монита холбох алгоритм.
 // Дүрэм:
 //  - Оюутны код B + 2 оронтой элссэн он + 4 оронтой анги + 3 оронтой дугаар (B252800012).
-//  - Хүн бүр ±2 жилийн зөрүүтэй хүнтэй таарна (25 → 23, 24, 25, 26, 27).
-//  - Алтан монита: хүйс өөр, ±2 жилийн дүрэмд багтах 2 хүн бие биенээ сонгоно.
+//  - Элссэн он харгалзахгүй (YEAR_RULE = false). Асаавал хүн бүр ±YEAR_RANGE жилийн зөрүүтэй хүнтэй таарна.
+//  - Аль болох эсрэг хүйсийн хүнтэй холбоно.
+//  - Алтан монита: хүйс өөр 2 хүн бие биенээ сонгоно (админ орохгүй).
 //    Тоо нь GOLDEN_PAIRS (одоогоор 2 хос). Хүйсийн харьцаа, оролцогчдын тооноос болж цөөрч болно.
 //  - Бусад хэн ч бие биенээ сонгохгүй (энгийн тойрог дор хаяж 3 хүнтэй).
-//  - Дүрмээр болохгүй үед хамгийн ойр онтой бүлэг рүү нэвтэрнэ (зөрчлийг хамгийн бага байлгана).
+//  - (Оны дүрэм асаалттай үед) дүрмээр болохгүй бол хамгийн ойр онтой бүлэг рүү нэвтэрнэ.
 
 export function yearOf(code) {
   return parseInt(String(code).slice(1, 3), 10);
@@ -27,9 +28,12 @@ export function minSameGender(people) {
   return people.length - 2 * Math.min(m, people.length - m);
 }
 
-// Элссэн оны зөвшөөрөгдөх зөрүү (дээш доош).
+// Элссэн оны дүрэм: одоогоор унтраалттай (он харгалзахгүй). Асаах бол true болгоно.
+export const YEAR_RULE = false;
+// Элссэн оны зөвшөөрөгдөх зөрүү (дээш доош), дүрэм асаалттай үед.
 export const YEAR_RANGE = 2;
 function gap(a, b) {
+  if (!YEAR_RULE) return 0;
   const d = Math.abs(a - b);
   return d <= YEAR_RANGE ? 0 : d - YEAR_RANGE;
 }
@@ -475,7 +479,7 @@ export function validateCycle(assign, allowMutual = new Set()) {
   return null;
 }
 
-// Админд урьдчилан харуулах тайлан: ±2 жилийн дүрмээс гадуур холболт, алтан монитагийн тоо.
+// Админд урьдчилан харуулах тайлан: (оны дүрэм асаалттай бол) дүрмээс гадуур холболт, алтан монитагийн тоо, хүйс.
 export function matchReport(people, assign, goldenPairs) {
   const years = Object.fromEntries(people.map((p) => [p.uid, yearOf(p.code)]));
   const gender = Object.fromEntries(people.map((p) => [p.uid, p.gender]));
@@ -484,7 +488,7 @@ export function matchReport(people, assign, goldenPairs) {
   let sameGender = 0;
   for (const g in assign) {
     const d = Math.abs(years[g] - years[assign[g]]);
-    if (d > YEAR_RANGE) yearIssues++;
+    if (YEAR_RULE && d > YEAR_RANGE) yearIssues++;
     if (d > maxGap) maxGap = d;
     if (gender[g] === gender[assign[g]]) sameGender++;
   }

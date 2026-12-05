@@ -1,7 +1,7 @@
-import { h, svg, icons, toast, confirmDialog, openDialog, shortName, fullName, fmtDate, toMillis, errText, normDay, nextIsoDay, isoDay, parseDay } from './ui.js?v=52';
-import * as fb from './fb.js?v=52';
-import { makeMatching, validateMatching, validateCycle, matchReport, planRemoval, plannedGoldenCount, yearOf, isGolden, giverOf } from './matching.js?v=52';
-import { fileToPages } from './media.js?v=52';
+import { h, svg, icons, toast, confirmDialog, openDialog, shortName, fullName, fmtDate, toMillis, errText, normDay, nextIsoDay, isoDay, parseDay } from './ui.js?v=53';
+import * as fb from './fb.js?v=53';
+import { makeMatching, validateMatching, validateCycle, matchReport, planRemoval, plannedGoldenCount, yearOf, isGolden, giverOf, YEAR_RULE, YEAR_RANGE } from './matching.js?v=53';
+import { fileToPages } from './media.js?v=53';
 
 export function startAdminSubs(S, render, loud) {
   fb.ensureConfig().catch(loud('config'));
@@ -310,7 +310,7 @@ async function exportExcel(ctx, btn) {
   if (!users.length) return toast('Оролцогч алга байна.');
   btn.disabled = true;
   try {
-    const XLSX = await import('../vendor/xlsx.js?v=52');
+    const XLSX = await import('../vendor/xlsx.js?v=53');
     const byId = byIdMap(S);
     const assign = S.admin.assign;
     const active = S.config.state === 'active';
@@ -722,7 +722,7 @@ function adminsPanel(ctx) {
     h('div', { class: 'actions' }, lockBtn));
 }
 
-// Урьдчилсан тайлан: ±2 жилийн дүрэм, алтан монитагийн тоо.
+// Урьдчилсан тайлан: алтан монитагийн тоо, хүйсээр холилт (оны дүрэм асаалттай бол түүнийг ч).
 // Админууд бүх холболтыг хардаг тул алтан хосонд оруулахгүй.
 function adminIdSet(S) {
   return new Set((S.admin.admins || []).map((a) => a.id));
@@ -742,9 +742,11 @@ function previewNotes(users, adminIds) {
   notes.push(`Алтан монита: ${r.golden}` + (r.golden < r.goldenWanted
     ? ` (дүрмээр ${r.goldenWanted} байх ёстой ч хүйсийн харьцаа, админыг хассан эсвэл оролцогчдын тооноос болж ${r.golden} үүснэ)`
     : ''));
-  if (r.yearIssues > 0) {
-    notes.push(`${r.yearIssues} холболт ±2 жилийн дүрэмд багтахгүй: ойролцоо онтой хүн хүрэлцэхгүй тул хамгийн ойр онтой хүнтэй холбогдоно (хамгийн их зөрүү ${r.maxGap} жил).`);
-  } else notes.push('Бүх холболт ±2 жилийн дүрэмд багтана.');
+  if (YEAR_RULE) {
+    if (r.yearIssues > 0) {
+      notes.push(`${r.yearIssues} холболт ±${YEAR_RANGE} жилийн дүрэмд багтахгүй: ойролцоо онтой хүн хүрэлцэхгүй тул хамгийн ойр онтой хүнтэй холбогдоно (хамгийн их зөрүү ${r.maxGap} жил).`);
+    } else notes.push(`Бүх холболт ±${YEAR_RANGE} жилийн дүрэмд багтана.`);
+  }
   if (r.sameGender === 0) notes.push('Бүх хүн эсрэг хүйсийн хүнд бэлэг өгнө.');
   else {
     notes.push(`${users.length - r.sameGender} хүн эсрэг хүйсийн, ${r.sameGender} хүн ижил хүйсийн хүнд бэлэг өгнө` +
