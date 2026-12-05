@@ -1,7 +1,8 @@
 // Firebase төслийн тохиргоо (нууц биш — хамгаалалтыг firestore.rules хийдэг).
 export const firebaseConfig = {
   apiKey: 'AIzaSyBqonkwckNhSyXAWuLb3dkzcnhxIT-7zng',
-  authDomain: 'monitarxi.firebaseapp.com',
+  // Нэвтрэлтийн туслах файлууд манай домэйн дээр (/__/auth/) байрладаг тул iPhone-д гацахгүй.
+  authDomain: location.hostname === 'archverse25.github.io' ? 'archverse25.github.io' : 'monitarxi.firebaseapp.com',
   projectId: 'monitarxi',
   storageBucket: 'monitarxi.firebasestorage.app',
   messagingSenderId: '384035911103',
