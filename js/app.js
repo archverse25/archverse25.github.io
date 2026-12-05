@@ -1,10 +1,10 @@
 import {
   h, svg, icons, GIFT_MINI, HERO_ART, DECO_ART, WINTER_SCENE, ensureMotifSprite, motif, setMotif, burst, toast, openDialog, confirmDialog, shortName, genderLabel, fmtPhone, fmtDate, initial, normDay, parseDay, fmtDay, fmtMoney,
   toMillis, errText,
-} from './ui.js?v=48';
-import * as fb from './fb.js?v=48';
-import { adminContent, startAdminSubs } from './admin.js?v=48';
-import { fileToAvatar, thumbFromDataUrl, fileToGiftPhoto } from './media.js?v=48';
+} from './ui.js?v=49';
+import * as fb from './fb.js?v=49';
+import { adminContent, startAdminSubs } from './admin.js?v=49';
+import { fileToAvatar, thumbFromDataUrl, fileToGiftPhoto } from './media.js?v=49';
 
 // ---------- Төлөв ----------
 const S = {
@@ -1022,12 +1022,15 @@ function signInBlock() {
   const err = h('p', { class: 'field-error', role: 'alert' });
   const btn = h('button', { class: 'btn btn-google', type: 'button' }, svg(GOOGLE_G, 'g-logo'), h('span', null, 'Google-ээр нэвтрэх'));
   const embedded = isInAppBrowser();
+  // iPhone-ийн Chrome, Firefox зэрэгт firebaseapp.com дээрх нэвтрэлтийн цонх хоосон гацдаг.
+  const iosOther = IS_IOS && !embedded && /CriOS|EdgiOS|FxiOS|OPiOS/.test(navigator.userAgent);
   const browserHelp = h('div');
   const block = h('section', { class: 'signin' }, btn, err, browserHelp);
   if (embedded) browserHelp.append(inAppNotice());
+  else if (iosOther) browserHelp.append(inAppNotice('iPhone-ийн Chrome дээр Google нэвтрэлт хоосон цагаан хуудсан дээр гацаж магадгүй.', true));
   btn.addEventListener('click', async () => {
     err.textContent = '';
-    if (!embedded) browserHelp.replaceChildren();
+    if (!embedded && !iosOther) browserHelp.replaceChildren();
     btn.disabled = true;
     try {
       await fb.signIn();
@@ -1044,7 +1047,7 @@ function signInBlock() {
   return block;
 }
 
-function inAppNotice(message = 'Instagram, Messenger, Facebook-ийн дотоод хөтөч Google-ээр нэвтрэхийг хязгаарладаг.') {
+function inAppNotice(message = 'Instagram, Messenger, Facebook-ийн дотоод хөтөч Google-ээр нэвтрэхийг хязгаарладаг.', safariOnly = false) {
   const url = location.origin + location.pathname;
   const android = /Android/i.test(navigator.userAgent);
   const urlText = h('code', { class: 'inapp-url' }, url);
@@ -1052,8 +1055,8 @@ function inAppNotice(message = 'Instagram, Messenger, Facebook-ийн дотоо
   return h('aside', { class: 'inapp', 'aria-label': 'Нэвтрэх анхааруулга' },
     h('div', { class: 'inapp-heading' }, warningIcon,
       h('div', null, h('p', { class: 'inapp-kicker' }, 'Анхааруулга'),
-        h('h2', { class: 'inapp-title' }, 'Хөтчөөр нээгээд нэвтэрнэ үү'))),
-    h('p', { class: 'inapp-message' }, message, ' Сайтыг Chrome эсвэл Safari дээр нээгээд Google-ээр нэвтэрнэ үү.'),
+        h('h2', { class: 'inapp-title' }, safariOnly ? 'Safari-аар нээгээд нэвтэрнэ үү' : 'Хөтчөөр нээгээд нэвтэрнэ үү'))),
+    h('p', { class: 'inapp-message' }, message, safariOnly ? ' Линкээ хуулж Safari дээр нээгээд Google-ээр нэвтэрнэ үү.' : ' Сайтыг Chrome эсвэл Safari дээр нээгээд Google-ээр нэвтэрнэ үү.'),
     urlText,
     h('div', { class: 'inapp-actions' },
       android
@@ -1678,7 +1681,7 @@ function profileContent() {
 }
 
 async function saveInitialAvatar(user) {
-  const { AVATARS } = await import('./avatars.js?v=48');
+  const { AVATARS } = await import('./avatars.js?v=49');
   const avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
   if (!avatar) return;
 
@@ -1742,7 +1745,7 @@ function photoControl() {
 async function openAvatarPicker() {
   let list;
   try {
-    ({ AVATARS: list } = await import('./avatars.js?v=48'));
+    ({ AVATARS: list } = await import('./avatars.js?v=49'));
   } catch (e) {
     toast(errText(e, 'Зургуудыг ачаалж чадсангүй'), 'error');
     return;
