@@ -4,8 +4,8 @@ import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   doc, collection, query, where, onSnapshot, getDoc, getDocs, getDocFromCache, setDoc,
   deleteDoc, writeBatch, serverTimestamp, terminate, clearIndexedDbPersistence,
-} from '../vendor/firebase.js?v=54';
-import { firebaseConfig } from './config.js?v=54';
+} from '../vendor/firebase.js?v=55';
+import { firebaseConfig } from './config.js?v=55';
 
 
 export const app = initializeApp(firebaseConfig);
@@ -145,6 +145,10 @@ export function viewerKey(email) {
 export const grantViewer = (email) =>
   setDoc(doc(db, 'viewers', viewerKey(email)), { email: viewerKey(email), addedAt: serverTimestamp() });
 export const revokeViewer = (key) => deleteDoc(doc(db, 'viewers', key));
+export async function freshViewerKeys() {
+  const qs = await getDocs(collection(db, 'viewers'));
+  return new Set(qs.docs.map((d) => d.id));
+}
 
 export const removeAdmin = (uid) => deleteDoc(doc(db, 'admins', uid));
 

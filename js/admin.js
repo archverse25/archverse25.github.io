@@ -1,7 +1,7 @@
-import { h, svg, icons, toast, confirmDialog, openDialog, shortName, fullName, fmtDate, toMillis, errText, normDay, nextIsoDay, isoDay, parseDay } from './ui.js?v=54';
-import * as fb from './fb.js?v=54';
-import { makeMatching, validateMatching, validateCycle, matchReport, planRemoval, plannedGoldenCount, yearOf, isGolden, giverOf, YEAR_RULE, YEAR_RANGE } from './matching.js?v=54';
-import { fileToPages } from './media.js?v=54';
+import { h, svg, icons, toast, confirmDialog, openDialog, shortName, fullName, fmtDate, toMillis, errText, normDay, nextIsoDay, isoDay, parseDay } from './ui.js?v=55';
+import * as fb from './fb.js?v=55';
+import { makeMatching, validateMatching, validateCycle, matchReport, planRemoval, plannedGoldenCount, yearOf, isGolden, giverOf, YEAR_RULE, YEAR_RANGE } from './matching.js?v=55';
+import { fileToPages } from './media.js?v=55';
 
 export function startAdminSubs(S, render, loud) {
   fb.ensureConfig().catch(loud('config'));
@@ -196,8 +196,16 @@ function errorsSection(ctx) {
       : h('p', { class: 'muted' }, 'Алдаа бүртгэгдээгүй байна.'))];
 }
 
+// Монитад оролцогчид: холболт харагч болгосон хүмүүсийг оруулахгүй.
+function viewerKeys(S) {
+  return new Set((S.admin.viewers || []).map((v) => v.id));
+}
+function isViewerUser(S, u) {
+  return viewerKeys(S).has(fb.viewerKey(u.email));
+}
 function people(S) {
-  return S.admin.users.filter((u) => u.studentCode);
+  const keys = viewerKeys(S);
+  return S.admin.users.filter((u) => u.studentCode && !keys.has(fb.viewerKey(u.email)));
 }
 function byIdMap(S) {
   return Object.fromEntries(S.admin.users.map((u) => [u.id, u]));
@@ -308,7 +316,7 @@ async function exportExcel(ctx, btn) {
   if (!users.length) return toast('Оролцогч алга байна.');
   btn.disabled = true;
   try {
-    const XLSX = await import('../vendor/xlsx.js?v=54');
+    const XLSX = await import('../vendor/xlsx.js?v=55');
     const rows = users.map((u, i) => {
       return {
         '№': i + 1,
@@ -350,8 +358,37 @@ async function details(ctx, u) {
       golden: false,
       photo,
       extra: ctx.cell('Gmail', u.email ? h('a', { href: 'mailto:' + u.email, class: 'tel' }, u.email) : '—', 'wide'),
-    })),
+    }),
+    viewerAction(ctx, u)),
   { title: 'Оролцогч', wide: true });
+}
+
+// Бүртгүүлсэн хүнийг монитад оролцуулахгүй "холболт харагч" болгох (зөвхөн монита эхлэхээс өмнө).
+function viewerAction(ctx, u) {
+  const { S } = ctx;
+  if (!u.email || adminIdSet(S).has(u.id)) return null;
+  if (S.config.state === 'active') {
+    return h('p', { class: 'muted small' }, 'Монита эхэлсэн тул холболт харагч болгох боломжгүй.');
+  }
+  const btn = h('button', { class: 'btn btn-ghost', type: 'button' }, 'Монитад оролцуулахгүй, холболт харагч болгох');
+  btn.addEventListener('click', async () => {
+    const ok = await confirmDialog({
+      title: 'Холболт харагч болгох уу?',
+      body: `${fullName(u)} монитад оролцохгүй (бэлэг өгөхгүй, авахгүй). Монита эхэлсний дараа хэн хэнтэй холбогдсоныг зөвхөн харна, юу ч өөрчилж чадахгүй.`,
+      ok: 'Холболт харагч болгох',
+    });
+    if (!ok) return;
+    btn.disabled = true;
+    try {
+      await fb.grantViewer(u.email);
+      toast('Холболт харагч боллоо');
+      document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+    } catch (e) {
+      toast(errText(e, 'Өөрчилж чадсангүй'), 'error');
+      btn.disabled = false;
+    }
+  });
+  return h('div', { class: 'actions' }, btn);
 }
 
 // Устгахаас өмнө хэний монита яаж өөрчлөгдөхийг тооцоолж шалгана.
@@ -658,47 +695,33 @@ function wipePanel(ctx) {
     h('div', { class: 'actions' }, btn));
 }
 
-// Холболт харах эрх: зөвхөн хэн хэнтэй холбогдсоныг харна, юу ч өөрчилж чадахгүй.
+// Холболт харагч: монитад оролцохгүй, зөвхөн хэн хэнтэй холбогдсоныг харна, юу ч өөрчилж чадахгүй.
 // Ерөнхий админ (энэ хэсгийг ашиглаж буй хүн) өөрөө холболтыг харахгүй.
 function viewersPanel(ctx) {
   const { S } = ctx;
   const list = S.admin.viewers || [];
-  const form = ctx.keep('admin:viewerForm', () => {
-    const inp = h('input', { class: 'input', type: 'email', inputmode: 'email', autocomplete: 'off', placeholder: 'name@gmail.com', 'aria-label': 'Эрх өгөх хүний Gmail хаяг', required: true });
-    const btn = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Эрх өгөх');
-    const f = h('form', { class: 'viewer-form' }, inp, btn);
-    f.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const email = fb.viewerKey(inp.value);
-      if (!/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(email)) return toast('Gmail хаягаа зөв оруулна уу.', 'error');
-      if (S.user && fb.viewerKey(S.user.email) === email) {
-        const ok = await confirmDialog({ title: 'Өөртөө эрх өгөх үү?', body: 'Энэ эрхтэй бол та бүх холболтыг харах болно.', ok: 'Тийм, өгөх' });
-        if (!ok) return;
-      }
-      btn.disabled = true;
-      try {
-        await fb.grantViewer(email);
-        inp.value = '';
-        toast('Эрх өглөө');
-      } catch (err) {
-        toast(errText(err, 'Эрх өгч чадсангүй'), 'error');
-      } finally {
-        btn.disabled = false;
-      }
-    });
-    return f;
-  });
+  const byEmail = Object.fromEntries(S.admin.users.map((u) => [fb.viewerKey(u.email), u]));
+  const active = S.config.state === 'active';
   return h('section', { class: 'panel viewers-panel' },
-    h('h2', { class: 'h-section' }, 'Холболт харах эрх'),
-    h('p', { class: 'muted' }, 'Энэ эрхтэй хүн зөвхөн оролцогчид болон хэн хэнтэй холбогдсоныг харна. Монитаг эхлүүлэх, зогсоох, хүн хасах зэрэг юу ч хийж чадахгүй. Тухайн хүн энэ Gmail-ээр нэвтэрмэгц "Холболт" хэсэг харагдана.'),
-    form,
+    h('h2', { class: 'h-section' }, 'Холболт харагч'),
+    h('p', { class: 'muted' }, 'Монитад оролцохгүй, зөвхөн хэн хэнтэй холбогдсоныг харах хүн. Эхлээд энгийн оролцогч шиг бүртгүүлнэ. Дараа нь Оролцогчид хэсгээс нэр дээр нь дарж "Монитад оролцуулахгүй, холболт харагч болгох"-ыг сонгоно. Тэр хүн юу ч өөрчилж чадахгүй.'),
     list.length
-      ? h('ul', { class: 'admin-list' }, list.map((v) =>
-        h('li', null,
-          h('span', null, v.email || v.id),
+      ? h('ul', { class: 'admin-list' }, list.map((v) => {
+        const u = byEmail[v.id];
+        return h('li', null,
+          h('div', null,
+            h('p', { class: 'account-email' }, u ? `${u.studentCode} ${fullName(u)}` : (v.email || v.id)),
+            h('p', { class: 'muted small' }, u ? (u.email || '') : 'Бүртгэлгүй')),
           h('button', {
             class: 'btn btn-small btn-ghost', type: 'button', onclick: async () => {
-              const ok = await confirmDialog({ title: 'Эрхийг хасах уу?', body: `${v.email || v.id} холболт харах эрхгүй болно.`, ok: 'Хасах', danger: true });
+              const ok = await confirmDialog({
+                title: 'Холболт харах эрхийг хасах уу?',
+                body: active
+                  ? 'Холболт харах эрхгүй болно. Монита эхэлсэн тул холболтод орохгүй.'
+                  : 'Холболт харах эрхгүй болж, энгийн оролцогч болно (монитад орно).',
+                ok: 'Хасах',
+                danger: true,
+              });
               if (!ok) return;
               try {
                 await fb.revokeViewer(v.id);
@@ -707,8 +730,9 @@ function viewersPanel(ctx) {
                 toast(errText(err), 'error');
               }
             },
-          }, 'Хасах'))))
-      : h('p', { class: 'muted small' }, 'Одоогоор хэнд ч эрх өгөөгүй.'));
+          }, 'Эрхийг хасах'));
+      }))
+      : h('p', { class: 'muted small' }, 'Одоогоор холболт харагч алга.'));
 }
 
 // Админууд: хэн админ болсныг харах, хасах, шинээр админ болохыг хаах.
@@ -804,7 +828,8 @@ async function start(ctx, btn) {
   try {
     await fb.lockRegistration();
     locked = true;
-    const fresh = (await fb.freshUsers()).filter((u) => u.studentCode);
+    const viewers = await fb.freshViewerKeys();
+    const fresh = (await fb.freshUsers()).filter((u) => u.studentCode && !viewers.has(fb.viewerKey(u.email)));
     const adminIds = adminIdSet(S);
     const ppl = fresh.map((u) => ({ uid: u.id, code: u.studentCode, gender: u.gender, noGolden: adminIds.has(u.id) }));
     if (ppl.length < 3) throw new Error('Дор хаяж 3 оролцогч хэрэгтэй.');

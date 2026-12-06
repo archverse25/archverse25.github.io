@@ -1,8 +1,8 @@
 // "Холболт харах" эрх: оролцогчид болон хэн хэнтэй холбогдсоныг зөвхөн харна.
 // Энэ хуудаснаас юу ч өөрчлөгдөхгүй (Firestore-ийн дүрэм ч зөвхөн уншихыг зөвшөөрнө).
-import { h, svg, icons, shortName, toMillis } from './ui.js?v=54';
-import * as fb from './fb.js?v=54';
-import { isGolden } from './matching.js?v=54';
+import { h, svg, icons, shortName, toMillis } from './ui.js?v=55';
+import * as fb from './fb.js?v=55';
+import { isGolden } from './matching.js?v=55';
 
 export function startViewerSubs(S, render, loud) {
   const u1 = fb.watch.allUsers((list) => {
@@ -28,10 +28,13 @@ function stat(label, value) {
 
 export function viewerContent(ctx) {
   const { S } = ctx;
-  const users = S.view.users || [];
   const assign = S.view.assign || {};
   const active = S.config.state === 'active';
-  const byId = Object.fromEntries(users.map((u) => [u.id, u]));
+  const all = S.view.users || [];
+  const byId = Object.fromEntries(all.map((u) => [u.id, u]));
+  // Өөрийгөө (монитад оролцохгүй) жагсаалтад оруулахгүй; монита эхэлсэн бол зөвхөн холбогдсон оролцогчид.
+  const me = S.user && S.user.uid;
+  const users = all.filter((u) => u.id !== me && u.studentCode && (!active || byId[assign[u.id]]));
   const linked = users.filter((u) => byId[assign[u.id]]).length;
   const goldenPairs = active ? Object.keys(assign).filter((g) => isGolden(assign, g)).length / 2 : 0;
 

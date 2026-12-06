@@ -1,11 +1,11 @@
 import {
   h, svg, icons, GIFT_MINI, HERO_ART, DECO_ART, WINTER_SCENE, ensureMotifSprite, motif, setMotif, burst, toast, openDialog, confirmDialog, shortName, genderLabel, fmtPhone, fmtDate, initial, normDay, parseDay, fmtDay, fmtMoney,
   toMillis, errText,
-} from './ui.js?v=54';
-import * as fb from './fb.js?v=54';
-import { adminContent, startAdminSubs } from './admin.js?v=54';
-import { viewerContent, startViewerSubs } from './viewer.js?v=54';
-import { fileToAvatar, thumbFromDataUrl } from './media.js?v=54';
+} from './ui.js?v=55';
+import * as fb from './fb.js?v=55';
+import { adminContent, startAdminSubs } from './admin.js?v=55';
+import { viewerContent, startViewerSubs } from './viewer.js?v=55';
+import { fileToAvatar, thumbFromDataUrl } from './media.js?v=55';
 
 // ---------- Төлөв ----------
 const S = {
@@ -953,6 +953,8 @@ function loadingView() {
 }
 
 function availableTabs() {
+  // Холболт харагч (монитад оролцохгүй, админ биш): ганц "Холболт" хуудас.
+  if (S.isViewer && !S.isAdmin) return [{ id: 'matches', label: 'Холболт', icon: 'grid' }];
   const t = [{ id: 'home', label: 'Нүүр', icon: 'home', badge: S.tab === 'home' ? 0 : unreadLetters() }];
   if (S.profile) {
     t.push({ id: 'profile', label: 'Профайл', icon: 'user' });
@@ -1537,7 +1539,7 @@ function profileContent() {
 }
 
 async function saveInitialAvatar(user) {
-  const { AVATARS } = await import('./avatars.js?v=54');
+  const { AVATARS } = await import('./avatars.js?v=55');
   const avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
   if (!avatar) return;
 
@@ -1601,7 +1603,7 @@ function photoControl() {
 async function openAvatarPicker() {
   let list;
   try {
-    ({ AVATARS: list } = await import('./avatars.js?v=54'));
+    ({ AVATARS: list } = await import('./avatars.js?v=55'));
   } catch (e) {
     toast(errText(e, 'Зургуудыг ачаалж чадсангүй'), 'error');
     return;
