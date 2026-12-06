@@ -1,10 +1,11 @@
 import {
   h, svg, icons, GIFT_MINI, HERO_ART, DECO_ART, WINTER_SCENE, ensureMotifSprite, motif, setMotif, burst, toast, openDialog, confirmDialog, shortName, genderLabel, fmtPhone, fmtDate, initial, normDay, parseDay, fmtDay, fmtMoney,
   toMillis, errText,
-} from './ui.js?v=53';
-import * as fb from './fb.js?v=53';
-import { adminContent, startAdminSubs } from './admin.js?v=53';
-import { fileToAvatar, thumbFromDataUrl } from './media.js?v=53';
+} from './ui.js?v=54';
+import * as fb from './fb.js?v=54';
+import { adminContent, startAdminSubs } from './admin.js?v=54';
+import { viewerContent, startViewerSubs } from './viewer.js?v=54';
+import { fileToAvatar, thumbFromDataUrl } from './media.js?v=54';
 
 // ---------- Төлөв ----------
 const S = {
@@ -12,6 +13,7 @@ const S = {
   user: null,
   profile: undefined,
   isAdmin: undefined,
+  isViewer: false,
   config: undefined,
   assignment: undefined,
   targetId: undefined,
@@ -27,7 +29,8 @@ const S = {
   tab: tabFromHash(),
   editing: false,
   seenAtOpen: 0,
-  admin: { users: [], assign: {}, notifications: [], votes: [], admins: [], sub: sessionGet('monita:adminSub') || 'people', q: '' },
+  admin: { users: [], assign: {}, notifications: [], votes: [], admins: [], viewers: [], sub: sessionGet('monita:adminSub') || 'people', q: '' },
+  view: { users: [], assign: {}, q: '', ready: false },
 };
 window.__monita = S; // алдаа шалгахад хэрэгтэй
 
@@ -331,10 +334,12 @@ fb.onUser((user) => {
   if (!user) {
     stopAll('u:');
     stopAll('a:');
+    stopAll('v:');
     stopAll('ph:');
     S.photos = {};
+    S.view = { users: [], assign: {}, q: '', ready: false };
     Object.assign(S, {
-      profile: undefined, isAdmin: undefined, config: undefined, assignment: undefined, targetId: undefined,
+      profile: undefined, isAdmin: undefined, isViewer: false, config: undefined, assignment: undefined, targetId: undefined,
       target: undefined, giverId: undefined, giver: undefined, notifications: [], loadError: null, reads: null,
     });
     clearTimeout(profileFallback);
@@ -383,6 +388,19 @@ fb.onUser((user) => {
       render();
     }, quiet(() => {
       S.isAdmin = false;
+      render();
+    })));
+  // Холболт харах эрх (зөвхөн харах). Алдаа гарвал (жишээ нь эрхгүй) энгийн хэрэглэгч хэвээр, ачаалалд саад болохгүй.
+  sub('u:viewer', () =>
+    fb.watch.isViewer(user.email, (ok) => {
+      S.isViewer = ok;
+      if (ok) {
+        if (!subs.has('v:all')) sub('v:all', () => startViewerSubs(S, render, loud));
+      } else stopAll('v:');
+      render();
+    }, quiet(() => {
+      S.isViewer = false;
+      stopAll('v:');
       render();
     })));
   sub('u:config', () =>
@@ -846,10 +864,10 @@ function draw() {
   if (!tabs.some((t) => t.id === S.tab)) S.tab = tabs[0].id;
   setEnvironment(S.tab);
   screens.main = screens.main || h('main', { class: 'page', id: 'main' });
-  const wide = S.tab === 'admin' || (S.profile && (S.tab === 'home' || S.tab === 'profile'));
+  const wide = S.tab === 'admin' || S.tab === 'matches' || (S.profile && (S.tab === 'home' || S.tab === 'profile'));
   screens.main.className = 'page' + (wide ? ' page-wide' : '') + (S.tab === screens.lastTab ? '' : ' page-enter');
   screens.lastTab = S.tab;
-  patch(screens.main, [tabContent(), S.tab === 'admin' ? null : winterScene('main'), siteFooter()]);
+  patch(screens.main, [tabContent(), S.tab === 'admin' || S.tab === 'matches' ? null : winterScene('main'), siteFooter()]);
   const deco = keep('bg:deco', () => svg(DECO_ART, 'bg-deco'));
   const lights = garland();
   lights.classList.remove('on-top');
@@ -940,6 +958,7 @@ function availableTabs() {
     t.push({ id: 'profile', label: 'Профайл', icon: 'user' });
     t.push({ id: 'notifications', label: 'Мэдэгдэл', icon: 'bell', badge: unreadCount() });
   }
+  if (S.isViewer) t.push({ id: 'matches', label: 'Холболт', icon: 'grid' });
   if (S.isAdmin) t.push({ id: 'admin', label: 'Админ', icon: 'shield' });
   return t;
 }
@@ -969,6 +988,7 @@ function tabContent() {
   if (S.tab === 'admin' && S.isAdmin) {
     return adminContent({ S, keep, forget, render, adFigure, titleBlock, cell });
   }
+  if (S.tab === 'matches' && S.isViewer) return viewerContent({ S, keep, render });
   if (!S.profile) return registerContent();
   if (S.tab === 'profile') return profileContent();
   if (S.tab === 'notifications') return notificationsContent();
@@ -1517,7 +1537,7 @@ function profileContent() {
 }
 
 async function saveInitialAvatar(user) {
-  const { AVATARS } = await import('./avatars.js?v=53');
+  const { AVATARS } = await import('./avatars.js?v=54');
   const avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
   if (!avatar) return;
 
@@ -1581,7 +1601,7 @@ function photoControl() {
 async function openAvatarPicker() {
   let list;
   try {
-    ({ AVATARS: list } = await import('./avatars.js?v=53'));
+    ({ AVATARS: list } = await import('./avatars.js?v=54'));
   } catch (e) {
     toast(errText(e, 'Зургуудыг ачаалж чадсангүй'), 'error');
     return;

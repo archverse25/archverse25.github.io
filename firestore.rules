@@ -14,6 +14,12 @@ service cloud.firestore {
     function adminLocked() { return hasCfg() && get(cfgPath()).data.get('adminLocked', false) == true; }
     function votingOpen() { return hasCfg() && get(cfgPath()).data.get('voting', 'open') != 'closed'; }
     function isMember() { return exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    // Холболт харах эрх: зөвхөн унших. Gmail хаягаар (жижиг үсгээр) түлхүүрлэнэ.
+    function isViewer() {
+      return signedIn() && request.auth.token.email is string
+        && request.auth.token.get('email_verified', false) == true
+        && exists(/databases/$(database)/documents/viewers/$(request.auth.token.email.lower()));
+    }
 
     function assignPath(uid) { return /databases/$(database)/documents/assignments/$(uid); }
     function iChose(uid) { return exists(assignPath(me())) && get(assignPath(me())).data.target == uid; }
@@ -59,10 +65,11 @@ service cloud.firestore {
       allow get: if signedIn() && (
         me() == uid
         || isAdmin()
+        || isViewer()
         || (isActive() && iChose(uid))
         || (isFinal() && choseMe(uid))
       );
-      allow list: if isAdmin();
+      allow list: if isAdmin() || isViewer();
       allow create: if signedIn() && me() == uid && isOpen()
         && validProfile(request.resource.data, uid)
         && validStudentCode(request.resource.data.studentCode)
@@ -123,8 +130,8 @@ service cloud.firestore {
 
     // Хэн хэнийг сонгосон
     match /assignments/{giver} {
-      allow get: if isAdmin() || (signedIn() && me() == giver && isActive());
-      allow list: if isAdmin() || (signedIn() && isFinal() && resource.data.target == me());
+      allow get: if isAdmin() || isViewer() || (signedIn() && me() == giver && isActive());
+      allow list: if isAdmin() || isViewer() || (signedIn() && isFinal() && resource.data.target == me());
       allow write: if isAdmin();
     }
 
@@ -207,6 +214,17 @@ service cloud.firestore {
     match /announcementFiles/{id} {
       allow read: if true;
       allow write: if isAdmin();
+    }
+
+    // Холболт харах эрхтэй хүмүүс (зөвхөн админ өгч, хасна)
+    match /viewers/{email} {
+      allow get: if isAdmin() || (signedIn() && request.auth.token.email is string && request.auth.token.email.lower() == email);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['email', 'addedAt'])
+        && request.resource.data.email == email
+        && email.matches('^[^@/ ]+@[^@/ ]+$');
+      allow delete: if isAdmin();
     }
 
     match /{document=**} {

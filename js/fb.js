@@ -4,8 +4,8 @@ import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   doc, collection, query, where, onSnapshot, getDoc, getDocs, getDocFromCache, setDoc,
   deleteDoc, writeBatch, serverTimestamp, terminate, clearIndexedDbPersistence,
-} from '../vendor/firebase.js?v=53';
-import { firebaseConfig } from './config.js?v=53';
+} from '../vendor/firebase.js?v=54';
+import { firebaseConfig } from './config.js?v=54';
 
 
 export const app = initializeApp(firebaseConfig);
@@ -131,7 +131,20 @@ export const watch = {
   // Код өөрөө харагдахгүй: зөвхөн имэйл, огноо.
   allAdmins: (cb, err) =>
     onSnapshot(collection(db, 'admins'), (qs) => cb(qs.docs.map((d) => ({ id: d.id, email: d.data().email, createdAt: d.data(est).createdAt }))), err),
+  // Холболт харах эрх: Gmail хаягаар (жижиг үсгээр) түлхүүрлэнэ.
+  isViewer: (email, cb, err) =>
+    onSnapshot(doc(db, 'viewers', viewerKey(email)), (s) => cb(s.exists()), err),
+  allViewers: (cb, err) =>
+    onSnapshot(collection(db, 'viewers'), (qs) => cb(qs.docs.map((d) => ({ id: d.id, email: d.data().email, addedAt: d.data(est).addedAt }))), err),
 };
+
+// ---------- Холболт харах эрх (зөвхөн харна, юу ч өөрчлөхгүй) ----------
+export function viewerKey(email) {
+  return String(email || '').trim().toLowerCase();
+}
+export const grantViewer = (email) =>
+  setDoc(doc(db, 'viewers', viewerKey(email)), { email: viewerKey(email), addedAt: serverTimestamp() });
+export const revokeViewer = (key) => deleteDoc(doc(db, 'viewers', key));
 
 export const removeAdmin = (uid) => deleteDoc(doc(db, 'admins', uid));
 

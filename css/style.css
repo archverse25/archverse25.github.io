@@ -1195,3 +1195,9 @@ textarea[name='wishes'] { background-image: var(--svg-gift); background-repeat: 
 .ig-arrow svg { width: 30px; height: 30px; }
 @keyframes ig-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .install-banner, .ig-arrow { animation: none; } }
+
+/* Холболт харах эрх */
+.stat-static { cursor: default; }
+.viewer-form { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0 14px; }
+.viewer-form .input { flex: 1 1 240px; min-width: 0; }
+.viewers-panel .admin-list li span { word-break: break-all; }

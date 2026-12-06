@@ -1,7 +1,7 @@
-import { h, svg, icons, toast, confirmDialog, openDialog, shortName, fullName, fmtDate, toMillis, errText, normDay, nextIsoDay, isoDay, parseDay } from './ui.js?v=53';
-import * as fb from './fb.js?v=53';
-import { makeMatching, validateMatching, validateCycle, matchReport, planRemoval, plannedGoldenCount, yearOf, isGolden, giverOf, YEAR_RULE, YEAR_RANGE } from './matching.js?v=53';
-import { fileToPages } from './media.js?v=53';
+import { h, svg, icons, toast, confirmDialog, openDialog, shortName, fullName, fmtDate, toMillis, errText, normDay, nextIsoDay, isoDay, parseDay } from './ui.js?v=54';
+import * as fb from './fb.js?v=54';
+import { makeMatching, validateMatching, validateCycle, matchReport, planRemoval, plannedGoldenCount, yearOf, isGolden, giverOf, YEAR_RULE, YEAR_RANGE } from './matching.js?v=54';
+import { fileToPages } from './media.js?v=54';
 
 export function startAdminSubs(S, render, loud) {
   fb.ensureConfig().catch(loud('config'));
@@ -29,6 +29,10 @@ export function startAdminSubs(S, render, loud) {
     S.admin.errors = list;
     render();
   }, () => {});
+  const u8 = fb.watch.allViewers((list) => {
+    S.admin.viewers = list.sort((a, b) => toMillis(a.addedAt) - toMillis(b.addedAt));
+    render();
+  }, () => {});
   return () => {
     u1();
     u2();
@@ -36,6 +40,7 @@ export function startAdminSubs(S, render, loud) {
     u4();
     u5();
     u7();
+    u8();
   };
 }
 
@@ -217,6 +222,8 @@ function peopleSection(ctx) {
     ? Object.keys(assign).filter((g) => isGolden(assign, g)).length / 2
     : plannedGoldenCount(users.map((u) => ({ gender: u.gender, year: yearOf(u.studentCode) })));
 
+  // Ерөнхий админ холболтыг харахгүй: алтан хосын зөвхөн тоо харагдана, хэн гэдэг нь биш.
+  if (S.admin.peopleCategory === 'golden') S.admin.peopleCategory = '';
   const category = S.admin.peopleCategory || '';
   const changeCategory = (value) => {
     S.admin.peopleCategory = category === value ? '' : value;
@@ -227,7 +234,9 @@ function peopleSection(ctx) {
     stat('Оролцогч', users.length, !category && !S.admin.peopleYear, () => changeCategory('')),
     stat('Эрэгтэй', males, category === 'male', () => changeCategory('male')),
     stat('Эмэгтэй', users.length - males, category === 'female', () => changeCategory('female')),
-    stat('Алтан монита', golden, category === 'golden', () => changeCategory('golden')));
+    h('div', { class: 'stat stat-static' },
+      h('span', { class: 'stat-value' }, String(golden)),
+      h('span', { class: 'stat-label' }, 'Алтан хос')));
   const breakdown = statsPanel(users, thumbs);
 
   const search = ctx.keep('admin:search', () => {
@@ -259,15 +268,12 @@ function peopleSection(ctx) {
   const q = S.admin.q;
   const visible = users.filter((u) => {
     if (year !== undefined && yearOf(u.studentCode) !== year) return false;
-    if (category === 'golden' && (!active || !isGolden(assign, u.id))) return false;
     if (category === 'male' && u.gender !== 'male') return false;
     if (category === 'female' && u.gender === 'male') return false;
     return !q || [u.studentCode, u.lastName, u.firstName, shortName(u)].some((s) => String(s || '').toLowerCase().includes(q));
   });
   const rows = visible.map((u, i) => {
-    const t = byId[assign[u.id]];
-    const g = active && isGolden(assign, u.id);
-    return h('tr', { class: g ? 'is-golden' : null, 'data-assigned': t ? 'true' : 'false' },
+    return h('tr', null,
       h('td', { class: 'c-num', 'data-label': '№' }, String(i + 1)),
       h('td', { class: 'c-code', 'data-label': 'Код' }, u.studentCode),
       h('td', { class: 'c-name', 'data-label': 'Нэр' },
@@ -277,10 +283,6 @@ function peopleSection(ctx) {
             : h('span', { class: 'avatar-xs avatar-empty', 'aria-hidden': 'true' }, (u.firstName || '?')[0].toUpperCase()),
           h('button', { class: 'linklike', type: 'button', onclick: () => details(ctx, u) }, shortName(u)))),
       h('td', { class: 'c-gender', 'data-label': 'Хүйс' }, u.gender === 'male' ? 'Эр' : 'Эм'),
-      h('td', { class: 'c-tcode', 'data-label': 'Монитагийн код' }, t ? t.studentCode : '—'),
-      h('td', { class: 'c-tname', 'data-label': 'Монитагийн нэр' },
-        t ? h('button', { class: 'linklike', type: 'button', onclick: () => details(ctx, t) }, shortName(t)) : '—',
-        g ? h('span', { class: 'gold-mark', title: 'Алтан монита' }, ' ✦') : null),
       h('td', { class: 'c-act' },
         h('button', { class: 'icon-btn danger', type: 'button', 'aria-label': `${shortName(u)}-г устгах`, title: 'Устгах', onclick: () => remove(ctx, u) }, svg(icons.trash))));
   });
@@ -293,13 +295,9 @@ function peopleSection(ctx) {
           h('th', null, 'Код'),
           h('th', null, 'Нэр'),
           h('th', null, 'Хүйс'),
-          h('th', null, 'Монитагийн код'),
-          h('th', null, 'Монитагийн нэр'),
           h('th', { class: 'c-act' }, h('span', { class: 'sr-only' }, 'Үйлдэл')))),
         h('tbody', null, rows)),
-      rows.length ? null : h('p', { class: 'empty' }, category === 'golden' && !active
-        ? 'Монита эхлэхэд алтан монитагийн хосууд харагдана.'
-        : 'Шүүлтэд тохирох оролцогч алга.'))
+      rows.length ? null : h('p', { class: 'empty' }, 'Шүүлтэд тохирох оролцогч алга.'))
     : h('p', { class: 'empty' }, 'Одоогоор бүртгүүлсэн оролцогч алга.');
   return [stats, breakdown, search, table];
 }
@@ -310,12 +308,8 @@ async function exportExcel(ctx, btn) {
   if (!users.length) return toast('Оролцогч алга байна.');
   btn.disabled = true;
   try {
-    const XLSX = await import('../vendor/xlsx.js?v=53');
-    const byId = byIdMap(S);
-    const assign = S.admin.assign;
-    const active = S.config.state === 'active';
+    const XLSX = await import('../vendor/xlsx.js?v=54');
     const rows = users.map((u, i) => {
-      const t = byId[assign[u.id]];
       return {
         '№': i + 1,
         'Оюутны код': u.studentCode,
@@ -326,13 +320,10 @@ async function exportExcel(ctx, btn) {
         'Имэйл': u.email || '',
         'Hint': u.wishes || '',
         'Дургүй зүйл': u.dislikes || '',
-        'Монитагийн код': t ? t.studentCode : '',
-        'Монитагийн овог нэр': t ? `${t.lastName} ${t.firstName}` : '',
-        'Алтан монита': active && isGolden(assign, u.id) ? 'Тийм' : '',
       };
     });
     const ws = XLSX.utils.json_to_sheet(rows);
-    ws['!cols'] = [5, 14, 16, 16, 10, 12, 26, 40, 16, 24, 12].map((w) => ({ wch: w }));
+    ws['!cols'] = [5, 14, 16, 16, 10, 12, 26, 40, 24].map((w) => ({ wch: w }));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Оролцогчид');
     const d = new Date();
@@ -354,19 +345,12 @@ async function details(ctx, u) {
   } catch (_) {
     /* зураг алга */
   }
-  const byId = byIdMap(S);
-  const assign = S.admin.assign;
-  const t = byId[assign[u.id]];
-  const giver = byId[giverOf(assign, u.id)];
-  const golden = isGolden(assign, u.id);
   openDialog(h('div', { class: 'stack' },
     ctx.titleBlock(fullName(u), u, {
-      golden,
+      golden: false,
       photo,
       extra: ctx.cell('Gmail', u.email ? h('a', { href: 'mailto:' + u.email, class: 'tel' }, u.email) : '—', 'wide'),
-    }),
-    t ? h('p', { class: 'detail-line' }, 'Сонгосон монита: ', h('strong', null, `${t.studentCode} ${shortName(t)}`)) : null,
-    giver ? h('p', { class: 'detail-line' }, 'Түүнийг сонгосон: ', h('strong', null, `${giver.studentCode} ${shortName(giver)}`)) : null),
+    })),
   { title: 'Оролцогч', wide: true });
 }
 
@@ -398,14 +382,11 @@ async function remove(ctx, u) {
     toast(e.message, 'error');
     return;
   }
-  const byId = byIdMap(S);
-  const nm = (id) => (byId[id] ? shortName(byId[id]) : '—');
+  // Хэн хэнийг сонгосныг ерөнхий админд харуулахгүй: зөвхөн хэдэн хүнд нөлөөлөхийг хэлнэ.
   const rows = plan ? plan.changes.filter((c) => CHANGE_LABEL[c.kind]) : [];
   const extra = rows.length
     ? h('div', { class: 'change-list' },
-      h('p', { class: 'muted small' }, 'Холболтын өөрчлөлт (эдгээр хүмүүст мэдэгдэл очно):'),
-      h('ul', null, rows.map((c) =>
-        h('li', null, h('b', null, nm(c.uid)), ` ${CHANGE_LABEL[c.kind]}: `, h('b', null, nm(c.to))))))
+      h('p', { class: 'muted small' }, `Холболт автоматаар нөхөгдөнө: ${rows.length} оролцогчийн монита өөрчлөгдөж, тэдэнд мэдэгдэл очно.`))
     : null;
   const ok = await confirmDialog({
     title: 'Оролцогчийг устгах уу?',
@@ -506,7 +487,7 @@ function monitaSection(ctx) {
   days.sync();
   const sched = ctx.keep('admin:schedule', () => schedulePanel(ctx));
   sched.sync();
-  return [status, sched, days, adminsPanel(ctx), backupPanel(ctx), wipePanel(ctx)];
+  return [status, sched, days, adminsPanel(ctx), viewersPanel(ctx), backupPanel(ctx), wipePanel(ctx)];
 }
 
 // ---------- Нөөц хуулбар ----------
@@ -579,7 +560,7 @@ function backupPanel(ctx) {
   return h('section', { class: 'panel' },
     h('h2', { class: 'h-section' }, 'Нөөц хуулбар'),
     h('p', { class: 'muted' }, 'Холболт, өдрүүд, оролцогчдын мэдээлэл, захидлыг нэг файлаар татна. Санамсаргүй устгал эсвэл алдаа гарвал энэ файлаас сэргээнэ. Монита эхэлсний дараа болон чухал өөрчлөлтийн өмнө татаж аваарай.'),
-    h('p', { class: 'note' }, 'Файлд оролцогчдын хувийн мэдээлэл бий. Бусдад бүү дамжуул, монита дууссаны дараа устгаарай.'),
+    h('p', { class: 'note' }, 'Файлд оролцогчдын хувийн мэдээлэл болон хэн хэнтэй холбогдсон нь бий. Холболтыг харахгүйн тулд файлыг нээж үзэхгүй, бусдад бүү дамжуул, монита дууссаны дараа устгаарай.'),
     h('div', { class: 'actions' }, dl, pick), file);
 }
 
@@ -675,6 +656,59 @@ function wipePanel(ctx) {
     h('p', { class: 'muted' }, 'Оролцогчдын бүртгэл, зураг, холболт, захидал, мэдэгдлийг бүрмөсөн устгана. Зар, өдрийн сэдэв, админууд хэвээр үлдэнэ.'),
     blocked ? h('p', { class: 'note' }, 'Монита явагдаж байна. Сүүлийн өдрийг идэвхжүүлсний дараа эсвэл цуцалсны дараа устгах боломжтой.') : null,
     h('div', { class: 'actions' }, btn));
+}
+
+// Холболт харах эрх: зөвхөн хэн хэнтэй холбогдсоныг харна, юу ч өөрчилж чадахгүй.
+// Ерөнхий админ (энэ хэсгийг ашиглаж буй хүн) өөрөө холболтыг харахгүй.
+function viewersPanel(ctx) {
+  const { S } = ctx;
+  const list = S.admin.viewers || [];
+  const form = ctx.keep('admin:viewerForm', () => {
+    const inp = h('input', { class: 'input', type: 'email', inputmode: 'email', autocomplete: 'off', placeholder: 'name@gmail.com', 'aria-label': 'Эрх өгөх хүний Gmail хаяг', required: true });
+    const btn = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Эрх өгөх');
+    const f = h('form', { class: 'viewer-form' }, inp, btn);
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = fb.viewerKey(inp.value);
+      if (!/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(email)) return toast('Gmail хаягаа зөв оруулна уу.', 'error');
+      if (S.user && fb.viewerKey(S.user.email) === email) {
+        const ok = await confirmDialog({ title: 'Өөртөө эрх өгөх үү?', body: 'Энэ эрхтэй бол та бүх холболтыг харах болно.', ok: 'Тийм, өгөх' });
+        if (!ok) return;
+      }
+      btn.disabled = true;
+      try {
+        await fb.grantViewer(email);
+        inp.value = '';
+        toast('Эрх өглөө');
+      } catch (err) {
+        toast(errText(err, 'Эрх өгч чадсангүй'), 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    return f;
+  });
+  return h('section', { class: 'panel viewers-panel' },
+    h('h2', { class: 'h-section' }, 'Холболт харах эрх'),
+    h('p', { class: 'muted' }, 'Энэ эрхтэй хүн зөвхөн оролцогчид болон хэн хэнтэй холбогдсоныг харна. Монитаг эхлүүлэх, зогсоох, хүн хасах зэрэг юу ч хийж чадахгүй. Тухайн хүн энэ Gmail-ээр нэвтэрмэгц "Холболт" хэсэг харагдана.'),
+    form,
+    list.length
+      ? h('ul', { class: 'admin-list' }, list.map((v) =>
+        h('li', null,
+          h('span', null, v.email || v.id),
+          h('button', {
+            class: 'btn btn-small btn-ghost', type: 'button', onclick: async () => {
+              const ok = await confirmDialog({ title: 'Эрхийг хасах уу?', body: `${v.email || v.id} холболт харах эрхгүй болно.`, ok: 'Хасах', danger: true });
+              if (!ok) return;
+              try {
+                await fb.revokeViewer(v.id);
+                toast('Эрхийг хаслаа');
+              } catch (err) {
+                toast(errText(err), 'error');
+              }
+            },
+          }, 'Хасах'))))
+      : h('p', { class: 'muted small' }, 'Одоогоор хэнд ч эрх өгөөгүй.'));
 }
 
 // Админууд: хэн админ болсныг харах, хасах, шинээр админ болохыг хаах.
@@ -992,6 +1026,7 @@ function daysEditor(ctx) {
 }
 
 // ---------- Мэдэгдэл ----------
+const AUTO_NOTICES = new Set(Object.values(fb.NOTICE));
 function notifySection(ctx) {
   const { S } = ctx;
   const byId = byIdMap(S);
@@ -1003,8 +1038,10 @@ function notifySection(ctx) {
     list.length
       ? h('ol', { class: 'notes' }, list.map((n) => {
         const u = byId[n.to];
+        // Оролцогч хасахад автоматаар очсон мэдэгдлийн хүлээн авагчаас холболтыг таах боломжтой тул нэрийг нууна.
+        const auto = n.to !== 'all' && AUTO_NOTICES.has(n.text);
         return h('li', { class: 'notice' },
-          h('p', { class: 'notice-to' }, n.to === 'all' ? 'Бүх оролцогчид' : u ? `${u.studentCode} ${shortName(u)}` : 'Устсан оролцогч'),
+          h('p', { class: 'notice-to' }, n.to === 'all' ? 'Бүх оролцогчид' : auto ? 'Холболт нь өөрчлөгдсөн оролцогч (нууц)' : u ? `${u.studentCode} ${shortName(u)}` : 'Устсан оролцогч'),
           h('p', { class: 'notice-text' }, n.text),
           h('div', { class: 'notice-foot' },
             h('time', { class: 'notice-time' }, fmtDate(n.createdAt)),
