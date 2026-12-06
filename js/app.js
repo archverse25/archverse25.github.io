@@ -1,11 +1,11 @@
 import {
   h, svg, icons, GIFT_MINI, HERO_ART, DECO_ART, WINTER_SCENE, ensureMotifSprite, motif, setMotif, burst, toast, openDialog, confirmDialog, shortName, genderLabel, fmtPhone, fmtDate, initial, normDay, parseDay, fmtDay, fmtMoney,
   toMillis, errText,
-} from './ui.js?v=55';
-import * as fb from './fb.js?v=55';
-import { adminContent, startAdminSubs } from './admin.js?v=55';
-import { viewerContent, startViewerSubs } from './viewer.js?v=55';
-import { fileToAvatar, thumbFromDataUrl } from './media.js?v=55';
+} from './ui.js?v=56';
+import * as fb from './fb.js?v=56';
+import { adminContent, startAdminSubs } from './admin.js?v=56';
+import { viewerContent, startViewerSubs } from './viewer.js?v=56';
+import { fileToAvatar, thumbFromDataUrl } from './media.js?v=56';
 
 // ---------- Төлөв ----------
 const S = {
@@ -590,11 +590,36 @@ function announceLetters(kind, before, after, incomingDir) {
 }
 
 let notifReady = false;
+// "Шинэ мэдэгдэл ирлээ"-г нэг мэдэгдэлд нэг л удаа, зөвхөн хараахан үзээгүй бол гаргана.
+// (Сайт нээгдэхэд жагсаалт эхлээд кэшээс, дараа нь серверээс ирдэг тул хуучин мэдэгдэл "шинэ" мэт харагдаж болно.)
+function toastedKey() {
+  return 'monita:toasted:' + (S.user ? S.user.uid : '');
+}
+function loadToasted() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(toastedKey()) || '[]'));
+  } catch (_) {
+    return new Set();
+  }
+}
+function saveToasted(set) {
+  try {
+    localStorage.setItem(toastedKey(), JSON.stringify([...set].slice(-200)));
+  } catch (_) {
+    /* хадгалах боломжгүй */
+  }
+}
 function onNotifications(list) {
   list.sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
-  if (notifReady && S.tab !== 'notifications') {
-    const known = new Set(S.notifications.map((n) => n.id));
-    if (list.some((n) => !known.has(n.id))) toast('Шинэ мэдэгдэл ирлээ');
+  if (S.tab !== 'notifications') {
+    const seen = lastSeen();
+    const toasted = loadToasted();
+    const fresh = list.filter((n) => toMillis(n.createdAt) > seen && !toasted.has(n.id));
+    if (fresh.length) {
+      toast('Шинэ мэдэгдэл ирлээ');
+      fresh.forEach((n) => toasted.add(n.id));
+      saveToasted(toasted);
+    }
   }
   if (!notifReady && S.tab === 'notifications') S.seenAtOpen = lastSeen();
   notifReady = true;
@@ -1539,7 +1564,7 @@ function profileContent() {
 }
 
 async function saveInitialAvatar(user) {
-  const { AVATARS } = await import('./avatars.js?v=55');
+  const { AVATARS } = await import('./avatars.js?v=56');
   const avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
   if (!avatar) return;
 
@@ -1603,7 +1628,7 @@ function photoControl() {
 async function openAvatarPicker() {
   let list;
   try {
-    ({ AVATARS: list } = await import('./avatars.js?v=55'));
+    ({ AVATARS: list } = await import('./avatars.js?v=56'));
   } catch (e) {
     toast(errText(e, 'Зургуудыг ачаалж чадсангүй'), 'error');
     return;
