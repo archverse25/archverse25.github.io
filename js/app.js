@@ -1,11 +1,11 @@
 import {
   h, svg, icons, GIFT_MINI, HERO_ART, DECO_ART, WINTER_SCENE, ensureMotifSprite, motif, setMotif, burst, toast, openDialog, confirmDialog, shortName, genderLabel, fmtPhone, fmtDate, initial, normDay, parseDay, fmtDay, fmtMoney,
   toMillis, errText,
-} from './ui.js?v=57';
-import * as fb from './fb.js?v=57';
-import { adminContent, startAdminSubs } from './admin.js?v=57';
-import { viewerContent, startViewerSubs } from './viewer.js?v=57';
-import { fileToAvatar, thumbFromDataUrl } from './media.js?v=57';
+} from './ui.js?v=58';
+import * as fb from './fb.js?v=58';
+import { adminContent, startAdminSubs } from './admin.js?v=58';
+import { viewerContent, startViewerSubs } from './viewer.js?v=58';
+import { fileToAvatar, thumbFromDataUrl } from './media.js?v=58';
 
 // ---------- Төлөв ----------
 const S = {
@@ -1564,7 +1564,7 @@ function profileContent() {
 }
 
 async function saveInitialAvatar(user) {
-  const { AVATARS } = await import('./avatars.js?v=57');
+  const { AVATARS } = await import('./avatars.js?v=58');
   const avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
   if (!avatar) return;
 
@@ -1628,7 +1628,7 @@ function photoControl() {
 async function openAvatarPicker() {
   let list;
   try {
-    ({ AVATARS: list } = await import('./avatars.js?v=57'));
+    ({ AVATARS: list } = await import('./avatars.js?v=58'));
   } catch (e) {
     toast(errText(e, 'Зургуудыг ачаалж чадсангүй'), 'error');
     return;
