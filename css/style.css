@@ -367,7 +367,8 @@ h1, h2, h3 { margin: 0; font-weight: 400; }
 .day-date { font-size: 14px; color: var(--muted); }
 /* Огнооны хавтан байгаа үед ижил мэдээллийг зөвхөн дэлгэц уншигчид үлдээнэ. */
 .day.has-date .day-date { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.day-media { width: min(100%, 240px); }
+.day-media { width: 100%; }
+.day-media .ad-page { box-shadow: 0 18px 44px rgba(10, 4, 30, .45); }
 .day-more { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .day-desc { font-size: 16px; line-height: 1.5; color: var(--text); max-width: 60ch; }
 .day-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
@@ -375,6 +376,14 @@ h1, h2, h3 { margin: 0; font-weight: 400; }
 .day-facts dt { font-size: 11px; color: var(--muted); letter-spacing: .02em; }
 .day-facts dd { margin: 2px 0 0; font: 500 15px var(--display); color: var(--text); }
 .day.has-date .day-body { align-items: start; }
+
+/* Өдрийн зураг: постер шиг том. Том дэлгэцэд баруун талын өргөн баганад. */
+@media (min-width: 1100px) {
+  .day.has-media .day-body { grid-template-columns: 1fr minmax(0, 440px); grid-template-rows: auto 1fr; }
+  .day.has-media.has-date .day-body { grid-template-columns: auto 1fr minmax(0, 440px); }
+  .day.has-media .day-body .day-media { grid-column: -2; grid-row: 1 / span 2; width: 100%; align-self: start; }
+  .day.has-media .day-more { align-self: start; }
+}
 
 /* Огнооны хавтан */
 .date-tile {
@@ -406,14 +415,11 @@ h1, h2, h3 { margin: 0; font-weight: 400; }
   .dim-num-word { display: inline; }
 }
 @media (min-width: 820px) {
-  .day.has-media .day-body { grid-template-columns: 1fr 260px; }
-  .day.has-media.has-date .day-body { grid-template-columns: auto 1fr 260px; }
-  .day-body .day-media { grid-column: auto; width: 100%; }
+  .day-body .day-media { width: min(100%, 560px); justify-self: center; }
   .day.has-date .day-more { grid-column: 2; }
   .day.has-date .date-tile { grid-row: 1 / span 2; align-self: start; }
   .day.has-date .day-text { align-self: end; }
   .day:not(.has-date) .day-more { grid-column: 1; }
-  .day.has-media .day-media { grid-column: -2; grid-row: 1 / span 2; align-self: start; }
   .date-tile { width: 116px; padding: 16px 10px 14px; }
   .dt-day { font-size: 56px; }
 }
