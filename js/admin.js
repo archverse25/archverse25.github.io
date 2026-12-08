@@ -1,7 +1,7 @@
-import { h, svg, icons, toast, confirmDialog, openDialog, shortName, fullName, fmtDate, toMillis, errText, normDay, nextIsoDay, isoDay, parseDay } from './ui.js?v=60';
-import * as fb from './fb.js?v=60';
-import { makeMatching, validateMatching, validateCycle, matchReport, planRemoval, plannedGoldenCount, yearOf, isGolden, giverOf, YEAR_RULE, YEAR_RANGE } from './matching.js?v=60';
-import { fileToPages } from './media.js?v=60';
+import { h, svg, icons, toast, confirmDialog, openDialog, shortName, fullName, fmtDate, toMillis, errText, normDay, nextIsoDay, isoDay, parseDay } from './ui.js?v=61';
+import * as fb from './fb.js?v=61';
+import { makeMatching, validateMatching, validateCycle, matchReport, planRemoval, plannedGoldenCount, yearOf, isGolden, giverOf, YEAR_RULE, YEAR_RANGE } from './matching.js?v=61';
+import { fileToPages } from './media.js?v=61';
 
 export function startAdminSubs(S, render, loud) {
   fb.ensureConfig().catch(loud('config'));
@@ -316,7 +316,7 @@ async function exportExcel(ctx, btn) {
   if (!users.length) return toast('Оролцогч алга байна.');
   btn.disabled = true;
   try {
-    const XLSX = await import('../vendor/xlsx.js?v=60');
+    const XLSX = await import('../vendor/xlsx.js?v=61');
     const rows = users.map((u, i) => {
       return {
         '№': i + 1,
