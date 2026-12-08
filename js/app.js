@@ -1,11 +1,11 @@
 import {
-  h, svg, icons, GIFT_MINI, HERO_ART, DECO_ART, WINTER_SCENE, ensureMotifSprite, motif, setMotif, burst, toast, openDialog, confirmDialog, shortName, genderLabel, fmtPhone, fmtDate, initial, normDay, parseDay, fmtDay, fmtMoney,
+  h, svg, icons, GIFT_MINI, HERO_ART, DECO_ART, WINTER_SCENE, ensureMotifSprite, motif, setMotif, burst, toast, openDialog, confirmDialog, shortName, genderLabel, fmtPhone, fmtDate, initial, normDay, parseDay, fmtDay, fmtMoney, fmtBudget,
   toMillis, errText,
-} from './ui.js?v=58';
-import * as fb from './fb.js?v=58';
-import { adminContent, startAdminSubs } from './admin.js?v=58';
-import { viewerContent, startViewerSubs } from './viewer.js?v=58';
-import { fileToAvatar, thumbFromDataUrl } from './media.js?v=58';
+} from './ui.js?v=59';
+import * as fb from './fb.js?v=59';
+import { adminContent, startAdminSubs } from './admin.js?v=59';
+import { viewerContent, startViewerSubs } from './viewer.js?v=59';
+import { fileToAvatar, thumbFromDataUrl } from './media.js?v=59';
 
 // ---------- Төлөв ----------
 const S = {
@@ -1369,10 +1369,10 @@ setInterval(() => {
   }
 }, 20000);
 
-// Үнийн хязгаар, хүлээлгэн өгөх цаг, газар.
+// Төсөв, хүлээлгэн өгөх цаг, газар.
 function dayFacts(day) {
   const facts = [
-    day.budget ? ['Үнийн дээд хязгаар', fmtMoney(day.budget)] : null,
+    fmtBudget(day) ? ['Төсөв', fmtBudget(day)] : null,
     day.time ? ['Хүлээлгэн өгөх цаг', day.time] : null,
     day.place ? ['Газар', day.place] : null,
   ].filter(Boolean);
@@ -1564,7 +1564,7 @@ function profileContent() {
 }
 
 async function saveInitialAvatar(user) {
-  const { AVATARS } = await import('./avatars.js?v=58');
+  const { AVATARS } = await import('./avatars.js?v=59');
   const avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
   if (!avatar) return;
 
@@ -1628,7 +1628,7 @@ function photoControl() {
 async function openAvatarPicker() {
   let list;
   try {
-    ({ AVATARS: list } = await import('./avatars.js?v=58'));
+    ({ AVATARS: list } = await import('./avatars.js?v=59'));
   } catch (e) {
     toast(errText(e, 'Зургуудыг ачаалж чадсангүй'), 'error');
     return;

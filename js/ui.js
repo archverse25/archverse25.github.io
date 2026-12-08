@@ -189,18 +189,29 @@ export function confirmDialog({ title, body, extra = null, ok = 'Тийм', canc
 }
 
 // Өдөр: хуучин хувилбарт зөвхөн бичвэр байсан, одоо {theme, files, ratios}.
-const EMPTY_DAY = { theme: '', date: '', desc: '', budget: 0, time: '', place: '', files: [], ratios: [] };
+// budget = төсвийн дээд хэмжээ, budgetMin = доод хэмжээ (₮).
+const EMPTY_DAY = { theme: '', date: '', desc: '', budgetMin: 0, budget: 0, time: '', place: '', files: [], ratios: [] };
 export function normDay(d) {
   if (!d) return { ...EMPTY_DAY };
   if (typeof d === 'string') return { ...EMPTY_DAY, theme: d };
   return {
-    theme: d.theme || '', date: d.date || '', desc: d.desc || '', budget: +d.budget || 0,
+    theme: d.theme || '', date: d.date || '', desc: d.desc || '', budgetMin: +d.budgetMin || 0, budget: +d.budget || 0,
     time: d.time || '', place: d.place || '', files: d.files || [], ratios: d.ratios || [],
   };
 }
 // 20000 → "20,000₮"
 export function fmtMoney(n) {
   return n ? `${Math.round(n).toLocaleString('en-US')}₮` : '';
+}
+// Төсвийн хүрээ: "10,000₮ – 20,000₮", зөвхөн дээд нь байвал "20,000₮ хүртэл".
+export function fmtBudget(day) {
+  let lo = +day.budgetMin || 0;
+  let hi = +day.budget || 0;
+  if (lo && hi && lo > hi) [lo, hi] = [hi, lo];
+  if (lo && hi) return lo === hi ? fmtMoney(hi) : `${fmtMoney(lo)} – ${fmtMoney(hi)}`;
+  if (hi) return `${fmtMoney(hi)} хүртэл`;
+  if (lo) return `${fmtMoney(lo)} ба түүнээс дээш`;
+  return '';
 }
 
 // Өдрийн огноо 'YYYY-MM-DD' хэлбэрээр хадгалагдана.

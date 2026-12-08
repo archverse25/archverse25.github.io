@@ -1,7 +1,7 @@
-import { h, svg, icons, toast, confirmDialog, openDialog, shortName, fullName, fmtDate, toMillis, errText, normDay, nextIsoDay, isoDay, parseDay } from './ui.js?v=58';
-import * as fb from './fb.js?v=58';
-import { makeMatching, validateMatching, validateCycle, matchReport, planRemoval, plannedGoldenCount, yearOf, isGolden, giverOf, YEAR_RULE, YEAR_RANGE } from './matching.js?v=58';
-import { fileToPages } from './media.js?v=58';
+import { h, svg, icons, toast, confirmDialog, openDialog, shortName, fullName, fmtDate, toMillis, errText, normDay, nextIsoDay, isoDay, parseDay } from './ui.js?v=59';
+import * as fb from './fb.js?v=59';
+import { makeMatching, validateMatching, validateCycle, matchReport, planRemoval, plannedGoldenCount, yearOf, isGolden, giverOf, YEAR_RULE, YEAR_RANGE } from './matching.js?v=59';
+import { fileToPages } from './media.js?v=59';
 
 export function startAdminSubs(S, render, loud) {
   fb.ensureConfig().catch(loud('config'));
@@ -316,7 +316,7 @@ async function exportExcel(ctx, btn) {
   if (!users.length) return toast('Оролцогч алга байна.');
   btn.disabled = true;
   try {
-    const XLSX = await import('../vendor/xlsx.js?v=58');
+    const XLSX = await import('../vendor/xlsx.js?v=59');
     const rows = users.map((u, i) => {
       return {
         '№': i + 1,
@@ -956,7 +956,7 @@ function daysEditor(ctx) {
         items[i] = { ...items[i], date: dateInp.value };
         markDirty();
       });
-      // Нэмэлт мэдээлэл: тайлбар, үнийн хязгаар, хүлээлгэн өгөх цаг ба газар.
+      // Нэмэлт мэдээлэл: тайлбар, төсөв, хүлээлгэн өгөх цаг ба газар.
       const bind = (el, key, conv = (v) => v) => {
         el.addEventListener('input', () => {
           items[i] = { ...items[i], [key]: conv(el.value) };
@@ -966,19 +966,27 @@ function daysEditor(ctx) {
       };
       const descInp = bind(h('textarea', { class: 'input textarea', rows: '2', maxlength: '300', placeholder: 'Жишээ: Цэнхэр өнгөтэй, гараар хийсэн зүйл' }), 'desc');
       descInp.value = d.desc;
-      const budgetInp = h('input', { class: 'input', inputmode: 'numeric', placeholder: '20,000', value: d.budget ? d.budget.toLocaleString('en-US') : '' });
-      budgetInp.addEventListener('input', () => {
-        const n = parseInt(budgetInp.value.replace(/\D/g, ''), 10) || 0;
-        budgetInp.value = n ? n.toLocaleString('en-US') : '';
-        items[i] = { ...items[i], budget: n };
-        markDirty();
-      });
+      // Төсөв: доод ба дээд хэмжээ (₮).
+      const moneyInp = (key, hint, aria) => {
+        const el = h('input', { class: 'input', inputmode: 'numeric', placeholder: hint, 'aria-label': aria, value: d[key] ? d[key].toLocaleString('en-US') : '' });
+        el.addEventListener('input', () => {
+          const n = parseInt(el.value.replace(/\D/g, ''), 10) || 0;
+          el.value = n ? n.toLocaleString('en-US') : '';
+          items[i] = { ...items[i], [key]: n };
+          markDirty();
+        });
+        return el;
+      };
+      const budgetBox = h('div', { class: 'budget-range' },
+        moneyInp('budgetMin', '10,000', `${i + 1}-р өдрийн төсвийн доод хэмжээ`),
+        h('span', { class: 'budget-sep', 'aria-hidden': 'true' }, '–'),
+        moneyInp('budget', '20,000', `${i + 1}-р өдрийн төсвийн дээд хэмжээ`));
       const timeInp = bind(h('input', { class: 'input input-date', type: 'time', value: d.time }), 'time');
       const placeInp = bind(h('input', { class: 'input', maxlength: '80', placeholder: 'Жишээ: 3-р байр, 204 тоот', value: d.place }), 'place');
       const lab = (text, ctl, cls = '') => h('label', { class: 'mini-field ' + cls }, h('span', { class: 'mini-label' }, text), ctl);
       const details = h('div', { class: 'day-details' },
         lab('Тайлбар', descInp, 'wide'),
-        lab('Үнийн дээд хязгаар (₮)', budgetInp),
+        h('div', { class: 'mini-field', role: 'group', 'aria-label': 'Төсөв' }, h('span', { class: 'mini-label' }, 'Төсөв (₮): хэдээс хэд хүртэл'), budgetBox),
         lab('Хүлээлгэн өгөх цаг', timeInp),
         lab('Газар', placeInp));
       const isCur = S.config.state === 'active' && cur === i;
@@ -1005,8 +1013,15 @@ function daysEditor(ctx) {
   }
 
   async function save(switchTo, message) {
+    // Доод нь дээдээсээ их бичигдсэн бол сольж хадгална.
+    const range = (d) => {
+      const lo = d.budgetMin || 0;
+      const hi = d.budget || 0;
+      return lo && hi ? [Math.min(lo, hi), Math.max(lo, hi)] : [lo, hi];
+    };
     const days = items.map((d) => ({
-      theme: d.theme.trim(), date: d.date || '', desc: (d.desc || '').trim(), budget: d.budget || 0,
+      theme: d.theme.trim(), date: d.date || '', desc: (d.desc || '').trim(),
+      budgetMin: range(d)[0], budget: range(d)[1],
       time: d.time || '', place: (d.place || '').trim(), files: d.files, ratios: d.ratios,
     }));
     let currentDay = switchTo !== undefined ? switchTo : S.config.currentDay || 0;
@@ -1026,8 +1041,8 @@ function daysEditor(ctx) {
     // Огноог өмнөх өдрийн дараагийн өдрөөр (эхний өдөр бол өнөөдрөөр) бөглөнө.
     const prev = items.length ? items[items.length - 1].date : '';
     const last = items.length ? items[items.length - 1] : null;
-    // Үнийн хязгаар, цаг, газрыг өмнөх өдрөөс хуулна (ихэвчлэн ижил байдаг).
-    items.push({ ...normDay(null), date: nextIsoDay(prev), budget: last ? last.budget : 0, time: last ? last.time : '', place: last ? last.place : '' });
+    // Төсөв, цаг, газрыг өмнөх өдрөөс хуулна (ихэвчлэн ижил байдаг).
+    items.push({ ...normDay(null), date: nextIsoDay(prev), budgetMin: last ? last.budgetMin : 0, budget: last ? last.budget : 0, time: last ? last.time : '', place: last ? last.place : '' });
     markDirty();
     draw();
     const inputs = list.querySelectorAll('input.input:not(.input-date)');
