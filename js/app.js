@@ -1,11 +1,11 @@
 import {
-  h, svg, icons, GIFT_MINI, HERO_ART, DECO_ART, WINTER_SCENE, ensureMotifSprite, motif, setMotif, burst, toast, openDialog, confirmDialog, shortName, genderLabel, fmtPhone, fmtDate, initial, normDay, parseDay, fmtDay, fmtMoney, fmtBudget,
+  h, svg, icons, GIFT_MINI, HERO_ART, DECO_ART, WINTER_SCENE, ensureMotifSprite, motif, setMotif, burst, toast, openDialog, confirmDialog, shortName, fullName, genderLabel, fmtPhone, fmtDate, initial, normDay, parseDay, fmtDay, fmtMoney, fmtBudget,
   toMillis, errText,
-} from './ui.js?v=59';
-import * as fb from './fb.js?v=59';
-import { adminContent, startAdminSubs } from './admin.js?v=59';
-import { viewerContent, startViewerSubs } from './viewer.js?v=59';
-import { fileToAvatar, thumbFromDataUrl } from './media.js?v=59';
+} from './ui.js?v=60';
+import * as fb from './fb.js?v=60';
+import { adminContent, startAdminSubs } from './admin.js?v=60';
+import { viewerContent, startViewerSubs } from './viewer.js?v=60';
+import { fileToAvatar, thumbFromDataUrl } from './media.js?v=60';
 
 // ---------- Төлөв ----------
 const S = {
@@ -1443,13 +1443,20 @@ function letterPanel(kind) {
     }
   });
 
+  // Илгээх талд гарчиг нь таны сонгосон монитагийн нэр (та өөрөө мэддэг тул нууц биш).
+  const title = h('span', null, out ? 'Монитадаа нэргүй захидал' : 'Танд ирсэн нэргүй захидал');
   const el = h('section', { class: 'panel letters-panel' },
     h('div', null,
-      h('h2', { class: 'h-section with-motif' }, motif('heart', 'motif-head'), out ? 'Монитадаа нэргүй захидал' : 'Танд ирсэн нэргүй захидал'),
+      h('h2', { class: 'h-section with-motif' }, motif('heart', 'motif-head'), title),
       h('p', { class: 'muted small' }, out ? 'Таны нэр харагдахгүй.' : 'Хэн бичсэнийг сүүлийн өдөр мэдэх болно.')),
     list, empty, form);
 
   el.sync = () => {
+    if (out) {
+      const name = S.target ? fullName(S.target) : '';
+      const want = name && name !== '—' ? name : 'Монитадаа нэргүй захидал';
+      if (title.textContent !== want) title.textContent = want;
+    }
     const myKey = (S.assignment && S.assignment.k) || '';
     let msgs;
     if (out) msgs = S.outbox.filter((m) => (m.dir === 'down' && m.k === myKey) || (m.dir === 'up' && (!m.k || m.k === myKey)));
@@ -1564,7 +1571,7 @@ function profileContent() {
 }
 
 async function saveInitialAvatar(user) {
-  const { AVATARS } = await import('./avatars.js?v=59');
+  const { AVATARS } = await import('./avatars.js?v=60');
   const avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
   if (!avatar) return;
 
@@ -1628,7 +1635,7 @@ function photoControl() {
 async function openAvatarPicker() {
   let list;
   try {
-    ({ AVATARS: list } = await import('./avatars.js?v=59'));
+    ({ AVATARS: list } = await import('./avatars.js?v=60'));
   } catch (e) {
     toast(errText(e, 'Зургуудыг ачаалж чадсангүй'), 'error');
     return;
