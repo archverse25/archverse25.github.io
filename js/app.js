@@ -1,11 +1,11 @@
 import {
   h, svg, icons, GIFT_MINI, HERO_ART, DECO_ART, WINTER_SCENE, ensureMotifSprite, motif, setMotif, burst, toast, openDialog, confirmDialog, shortName, genderLabel, fmtPhone, fmtDate, initial, normDay, parseDay, fmtDay, fmtMoney, fmtBudget,
   toMillis, errText,
-} from './ui.js?v=68';
-import * as fb from './fb.js?v=68';
-import { adminContent, startAdminSubs } from './admin.js?v=68';
-import { viewerContent, startViewerSubs } from './viewer.js?v=68';
-import { fileToAvatar, thumbFromDataUrl } from './media.js?v=68';
+} from './ui.js?v=69';
+import * as fb from './fb.js?v=69';
+import { adminContent, startAdminSubs } from './admin.js?v=69';
+import { viewerContent, startViewerSubs } from './viewer.js?v=69';
+import { fileToAvatar, thumbFromDataUrl } from './media.js?v=69';
 
 // ---------- Төлөв ----------
 const S = {
@@ -31,6 +31,7 @@ const S = {
   seenAtOpen: 0,
   admin: { users: [], assign: {}, notifications: [], votes: [], admins: [], viewers: [], sub: sessionGet('monita:adminSub') || 'people', q: '' },
   view: { users: [], assign: {}, q: '', ready: false, thumbs: {}, notifications: [], sub: 'matches' },
+  editGrant: false,
 };
 window.__monita = S; // алдаа шалгахад хэрэгтэй
 
@@ -338,6 +339,7 @@ fb.onUser((user) => {
     stopAll('ph:');
     S.photos = {};
     S.view = { users: [], assign: {}, q: '', ready: false, thumbs: {}, notifications: [], sub: 'matches' };
+    S.editGrant = false;
     Object.assign(S, {
       profile: undefined, isAdmin: undefined, isViewer: false, config: undefined, assignment: undefined, targetId: undefined,
       target: undefined, giverId: undefined, giver: undefined, notifications: [], loadError: null, reads: null,
@@ -388,6 +390,15 @@ fb.onUser((user) => {
       render();
     }, quiet(() => {
       S.isAdmin = false;
+      render();
+    })));
+  // Админы олгосон 1 удаагийн мэдээлэл засах эрх.
+  sub('u:grant', () =>
+    fb.watch.editGrant(user.uid, (ok) => {
+      S.editGrant = ok;
+      render();
+    }, quiet(() => {
+      S.editGrant = false;
       render();
     })));
   // Холболт харах эрх (зөвхөн харах). Алдаа гарвал (жишээ нь эрхгүй) энгийн хэрэглэгч хэвээр, ачаалалд саад болохгүй.
@@ -1645,7 +1656,9 @@ function registerContent() {
 }
 
 function profileContent() {
-  const locked = S.config.state === 'active';
+  // Монита явагдаж байх үед засах боломжгүй; админ 1 удаагийн эрх олгосон бол засна.
+  const grant = S.config.state === 'active' && S.editGrant;
+  const locked = S.config.state === 'active' && !S.editGrant;
   if (locked && S.editing) {
     S.editing = false;
     forget('form:profile');
@@ -1658,6 +1671,7 @@ function profileContent() {
   if (S.editing) left.push(keep('form:profile', () => profileForm(S.profile)));
   else {
     left.push(titleBlock('Миний мэдээлэл', S.profile));
+    if (grant) left.push(h('p', { class: 'note' }, 'Админ танд мэдээллээ нэг удаа шинэчлэх эрх өглөө. Хадгалсны дараа эрх хаагдана.'));
     left.push(locked
       ? h('p', { class: 'note' }, 'Монита явагдаж байх үед мэдээллээ өөрчлөх боломжгүй.')
       : h('div', { class: 'actions' },
@@ -1682,7 +1696,7 @@ function profileContent() {
 }
 
 async function saveInitialAvatar(user) {
-  const { AVATARS } = await import('./avatars.js?v=68');
+  const { AVATARS } = await import('./avatars.js?v=69');
   const avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
   if (!avatar) return;
 
@@ -1746,7 +1760,7 @@ function photoControl() {
 async function openAvatarPicker() {
   let list;
   try {
-    ({ AVATARS: list } = await import('./avatars.js?v=68'));
+    ({ AVATARS: list } = await import('./avatars.js?v=69'));
   } catch (e) {
     toast(errText(e, 'Зургуудыг ачаалж чадсангүй'), 'error');
     return;
@@ -1994,7 +2008,7 @@ function profileForm(p) {
         }
       }
       const user = S.user;
-      await fb.saveProfile(user, data, p);
+      await fb.saveProfile(user, data, p, { useGrant: !!p && S.config.state === 'active' && S.editGrant });
       if (!p) {
         burst(submit, { count: 20, spread: 140 });
         saveInitialAvatar(user).catch((err) => {

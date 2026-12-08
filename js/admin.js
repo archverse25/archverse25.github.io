@@ -1,7 +1,7 @@
-import { h, svg, icons, toast, confirmDialog, openDialog, shortName, fullName, fmtDate, toMillis, errText, normDay, nextIsoDay, isoDay, parseDay } from './ui.js?v=68';
-import * as fb from './fb.js?v=68';
-import { makeMatching, validateMatching, validateCycle, matchReport, planRemoval, plannedGoldenCount, yearOf, isGolden, giverOf, YEAR_RULE, YEAR_RANGE } from './matching.js?v=68';
-import { fileToPages } from './media.js?v=68';
+import { h, svg, icons, toast, confirmDialog, openDialog, shortName, fullName, fmtDate, toMillis, errText, normDay, nextIsoDay, isoDay, parseDay } from './ui.js?v=69';
+import * as fb from './fb.js?v=69';
+import { makeMatching, validateMatching, validateCycle, matchReport, planRemoval, plannedGoldenCount, yearOf, isGolden, giverOf, YEAR_RULE, YEAR_RANGE } from './matching.js?v=69';
+import { fileToPages } from './media.js?v=69';
 
 export function startAdminSubs(S, render, loud) {
   fb.ensureConfig().catch(loud('config'));
@@ -33,7 +33,12 @@ export function startAdminSubs(S, render, loud) {
     S.admin.viewers = list.sort((a, b) => toMillis(a.addedAt) - toMillis(b.addedAt));
     render();
   }, () => {});
+  const u9 = fb.watch.allEditGrants((set) => {
+    S.admin.grants = set;
+    render();
+  }, () => {});
   return () => {
+    u9();
     u1();
     u2();
     u3();
@@ -316,7 +321,7 @@ async function exportExcel(ctx, btn) {
   if (!users.length) return toast('Оролцогч алга байна.');
   btn.disabled = true;
   try {
-    const XLSX = await import('../vendor/xlsx.js?v=68');
+    const XLSX = await import('../vendor/xlsx.js?v=69');
     const rows = users.map((u, i) => {
       return {
         '№': i + 1,
@@ -359,8 +364,54 @@ async function details(ctx, u) {
       photo,
       extra: ctx.cell('Gmail', u.email ? h('a', { href: 'mailto:' + u.email, class: 'tel' }, u.email) : '—', 'wide'),
     }),
+    grantAction(ctx, u),
     viewerAction(ctx, u)),
   { title: 'Оролцогч', wide: true });
+}
+
+// Монита явагдаж байх үед оролцогч мэдээллээ өөрөө засах боломжгүй; админ 1 удаагийн эрх олгоно.
+function grantAction(ctx, u) {
+  const { S } = ctx;
+  if (S.config.state !== 'active') return null;
+  const box = h('div', { class: 'grant-action' });
+  const draw = () => {
+    const pending = (S.admin.grants || new Set()).has(u.id);
+    const btn = h('button', { class: 'btn ' + (pending ? 'btn-ghost' : 'btn-primary'), type: 'button' },
+      pending ? 'Эрхийг цуцлах' : 'Мэдээллээ 1 удаа шинэчлэх эрх олгох');
+    btn.addEventListener('click', async () => {
+      if (!pending) {
+        const ok = await confirmDialog({
+          title: 'Мэдээлэл шинэчлэх эрх олгох уу?',
+          body: `${shortName(u)} профайл хэсгээсээ мэдээллээ нэг удаа засах боломжтой болно. Хадгалмагц эрх хаагдана. Түүнд мэдэгдэл очно.`,
+          ok: 'Эрх олгох',
+        });
+        if (!ok) return;
+      }
+      btn.disabled = true;
+      try {
+        if (pending) {
+          await fb.revokeEdit(u.id);
+          S.admin.grants.delete(u.id);
+          toast('Эрхийг цуцаллаа');
+        } else {
+          await fb.grantEdit(u.id);
+          S.admin.grants = new Set([...(S.admin.grants || []), u.id]);
+          toast('Эрх олголоо');
+        }
+        draw();
+      } catch (e) {
+        btn.disabled = false;
+        toast(errText(e), 'error');
+      }
+    });
+    box.replaceChildren(
+      h('p', { class: 'muted small' }, pending
+        ? 'Мэдээллээ 1 удаа шинэчлэх эрх олгосон. Оролцогч засаж хадгалмагц эрх хаагдана.'
+        : 'Монита явагдаж байх үед оролцогч мэдээллээ өөрөө засах боломжгүй.'),
+      btn);
+  };
+  draw();
+  return box;
 }
 
 // Бүртгүүлсэн хүнийг монитад оролцуулахгүй "холболт харагч" болгох (зөвхөн монита эхлэхээс өмнө).

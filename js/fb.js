@@ -4,8 +4,8 @@ import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   doc, collection, query, where, onSnapshot, getDoc, getDocs, getDocFromCache, setDoc,
   deleteDoc, writeBatch, serverTimestamp, terminate, clearIndexedDbPersistence,
-} from '../vendor/firebase.js?v=68';
-import { firebaseConfig } from './config.js?v=68';
+} from '../vendor/firebase.js?v=69';
+import { firebaseConfig } from './config.js?v=69';
 
 
 export const app = initializeApp(firebaseConfig);
@@ -134,6 +134,9 @@ export const watch = {
   // Холболт харах эрх: Gmail хаягаар (жижиг үсгээр) түлхүүрлэнэ.
   isViewer: (email, cb, err) =>
     onSnapshot(doc(db, 'viewers', viewerKey(email)), (s) => cb(s.exists()), err),
+  // Админы олгосон 1 удаагийн мэдээлэл засах эрх.
+  editGrant: (uid, cb, err) => onSnapshot(doc(db, 'editGrants', uid), (s) => cb(s.exists()), err),
+  allEditGrants: (cb, err) => onSnapshot(collection(db, 'editGrants'), (qs) => cb(new Set(qs.docs.map((d) => d.id))), err),
   allViewers: (cb, err) =>
     onSnapshot(collection(db, 'viewers'), (qs) => cb(qs.docs.map((d) => ({ id: d.id, email: d.data().email, addedAt: d.data(est).addedAt }))), err),
 };
@@ -238,7 +241,18 @@ export async function codeOwner(code) {
   return s.exists() ? s.data().uid : null;
 }
 
-export async function saveProfile(user, data, existing) {
+// Оролцогчид мэдээллээ 1 удаа шинэчлэх эрх олгох (монита явагдаж байх үед). Мэдэгдэл хамт очно.
+export const EDIT_GRANT_NOTICE = 'Танд профайл дээрх мэдээллээ нэг удаа шинэчлэх эрх олгогдлоо. Профайл хэсгээс засаарай.';
+export async function grantEdit(uid) {
+  const b = writeBatch(db);
+  b.set(doc(db, 'editGrants', uid), { grantedAt: serverTimestamp() });
+  b.set(doc(collection(db, 'notifications')), { to: uid, text: EDIT_GRANT_NOTICE, createdAt: serverTimestamp() });
+  await b.commit();
+}
+export const revokeEdit = (uid) => deleteDoc(doc(db, 'editGrants', uid));
+
+// useGrant: монита явагдаж байх үед олгосон эрхээр засвал эрхийг энэ хадгалалттай хамт устгана (1 удаа).
+export async function saveProfile(user, data, existing, { useGrant = false } = {}) {
   const uid = user.uid;
   const b = writeBatch(db);
   const userRef = doc(db, 'users', uid);
@@ -262,11 +276,14 @@ export async function saveProfile(user, data, existing) {
       b.set(doc(db, 'studentCodes', data.studentCode), { uid });
       b.delete(doc(db, 'studentCodes', existing.studentCode));
     }
-    b.update(userRef, fields);
+    // Эрхээр засахад дараагийн бичилт хориотой болох тул зөвшөөрлийн огноог энэ batch-д хамт бичнэ.
+    const consentNow = useGrant && data.consent && !existing.consentAt;
+    b.update(userRef, consentNow ? { ...fields, consentAt: serverTimestamp() } : fields);
+    if (useGrant) b.delete(doc(db, 'editGrants', uid));
   }
   await b.commit();
   // Хувийн мэдээллийн зөвшөөрөл өгсөн огноо. Тусдаа бичдэг тул энэ бичилт амжилтгүй болсон ч бүртгэл хадгалагдсан хэвээр байна.
-  if (data.consent && (!existing || !existing.consentAt)) {
+  if (!useGrant && data.consent && (!existing || !existing.consentAt)) {
     setDoc(userRef, { consentAt: serverTimestamp() }, { merge: true }).catch((e) => console.warn('consent', e && e.code));
   }
 }

@@ -746,6 +746,7 @@ button.stat[aria-pressed="true"] { border-color: var(--cyan); background: rgba(1
 .dialog-title { font: 400 20px/1.2 var(--display); letter-spacing: .02em; }
 .dialog-body { padding: 18px 22px 22px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .dialog-text { margin-bottom: 18px; }
+.grant-action { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
 
 /* ---------- Түр мэдэгдэл ---------- */
