@@ -563,6 +563,30 @@ select.input option { background: var(--bg-2); color: var(--text); }
 .inline-form .input { flex: 1 1 200px; }
 
 /* ---------- Нэргүй захидал ---------- */
+/* Нэргүй захидал: Instagram-ын чатын жагсаалт шиг хураагдсан мөрүүд */
+.threads { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.thread { border-radius: 18px; }
+.thread.open { background: rgba(255, 255, 255, .04); }
+.thread-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 10px; border: 0; border-radius: 18px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.thread-row:hover { background: rgba(255, 255, 255, .06); }
+.thread-row:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.thread-ava { flex: none; width: 56px; height: 56px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; }
+.thread-ava-img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.thread-ava-img.avatar-empty { font-size: 22px; }
+.avatar-q { width: 100%; height: 100%; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #5B3A9E, #24124A 75%); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .18); color: #fff; font: 700 26px var(--display); }
+.thread-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.thread-name { font-weight: 600; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thread-prev { display: flex; gap: 5px; min-width: 0; font-size: 13.5px; color: var(--muted); }
+.thread-prev-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thread-prev-time { flex: none; }
+.thread.unread .thread-name, .thread.unread .thread-prev { color: var(--text); font-weight: 700; }
+.thread-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--cyan); visibility: hidden; }
+.thread.unread .thread-dot { visibility: visible; }
+.thread-chev { flex: none; width: 9px; height: 9px; margin: 0 6px 4px 2px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .2s; }
+.thread.open .thread-chev { transform: rotate(-135deg); margin-top: 6px; margin-bottom: 0; }
+.thread-body { display: flex; flex-direction: column; gap: 12px; padding: 4px 10px 12px; }
+.thread-body[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .thread-chev { transition: none; } }
 .letters { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto; }
 .letter { max-width: 85%; padding: 10px 14px; border-radius: 18px; display: flex; flex-direction: column; gap: 3px; }
 .letter.mine { align-self: flex-end; background: rgba(124, 246, 255, .14); border-bottom-right-radius: 6px; }

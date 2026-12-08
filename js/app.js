@@ -1,11 +1,11 @@
 import {
   h, svg, icons, GIFT_MINI, HERO_ART, DECO_ART, WINTER_SCENE, ensureMotifSprite, motif, setMotif, burst, toast, openDialog, confirmDialog, shortName, genderLabel, fmtPhone, fmtDate, initial, normDay, parseDay, fmtDay, fmtMoney, fmtBudget,
   toMillis, errText,
-} from './ui.js?v=62';
-import * as fb from './fb.js?v=62';
-import { adminContent, startAdminSubs } from './admin.js?v=62';
-import { viewerContent, startViewerSubs } from './viewer.js?v=62';
-import { fileToAvatar, thumbFromDataUrl } from './media.js?v=62';
+} from './ui.js?v=63';
+import * as fb from './fb.js?v=63';
+import { adminContent, startAdminSubs } from './admin.js?v=63';
+import { viewerContent, startViewerSubs } from './viewer.js?v=63';
+import { fileToAvatar, thumbFromDataUrl } from './media.js?v=63';
 
 // ---------- Төлөв ----------
 const S = {
@@ -1223,14 +1223,9 @@ function homeContent() {
     if (c.finalDay) left.push(revealSection());
     left.push(targetSection());
   }
-  if (S.target) {
-    const po = keep('letters:out', () => letterPanel('out'));
-    po.sync();
-    right.push(po);
-  }
-  const pi = keep('letters:in', () => letterPanel('in'));
-  pi.sync();
-  right.push(pi);
+  const lp = keep('letters', () => lettersPanel());
+  lp.sync();
+  right.push(lp);
   const colL = keep('home:left', () => h('div', { class: 'home-col' }));
   const colR = keep('home:right', () => h('div', { class: 'home-col' }));
   patch(colL, left);
@@ -1407,7 +1402,60 @@ function waiting() {
 }
 
 // ---------- Нэргүй захидал ----------
-function letterPanel(kind) {
+// ---------- Нэргүй захидал: Instagram-ын чатын жагсаалт шиг ----------
+// Мөр бүр хураагдсан байна; дээр нь дарахад тэр чат доош сунаж бүтнээрээ гарна.
+let openThread = '';
+function threadSeenKey(kind) {
+  return `monita:thread:${kind}:${S.user ? S.user.uid : ''}`;
+}
+function threadSeen(kind) {
+  try {
+    const v = localStorage.getItem(threadSeenKey(kind));
+    if (v !== null) return +v || 0;
+    // Анх удаа: өмнө нь нүүр хуудсыг үзсэн хугацаагаар эхлүүлнэ.
+    const init = lettersSeen();
+    localStorage.setItem(threadSeenKey(kind), String(init));
+    return init;
+  } catch (_) {
+    return 0;
+  }
+}
+function markThreadSeen(kind, ms) {
+  try {
+    if (ms > threadSeen(kind)) localStorage.setItem(threadSeenKey(kind), String(ms));
+  } catch (_) {
+    /* хадгалах боломжгүй */
+  }
+}
+// "1 мин", "3 цаг", "2 өдөр"
+function relTime(ms) {
+  const min = Math.floor((Date.now() - ms) / 60000);
+  if (min < 1) return 'дөнгөж сая';
+  if (min < 60) return `${min} мин`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr} цаг`;
+  const d = Math.floor(hr / 24);
+  if (d < 7) return `${d} өдөр`;
+  const dt = new Date(ms);
+  return `${dt.getMonth() + 1}/${dt.getDate()}`;
+}
+
+function lettersPanel() {
+  const threads = h('ul', { class: 'threads' });
+  const el = h('section', { class: 'panel letters-panel' },
+    h('h2', { class: 'h-section with-motif' }, motif('heart', 'motif-head'), 'Нэргүй захидал'),
+    threads);
+  el.sync = () => {
+    const kids = [];
+    if (S.target) kids.push(keep('letters:out', () => letterThread('out')));
+    kids.push(keep('letters:in', () => letterThread('in')));
+    kids.forEach((t) => t.sync());
+    patch(threads, kids);
+  };
+  return el;
+}
+
+function letterThread(kind) {
   const out = kind === 'out';
   const list = h('ol', { class: 'letters' });
   const empty = h('p', { class: 'muted small' });
@@ -1452,25 +1500,71 @@ function letterPanel(kind) {
     }
   });
 
-  // Илгээх талд гарчиг нь таны сонгосон монитагийн нэр (та өөрөө мэддэг тул нууц биш).
-  const title = h('span', null, out ? 'Монитадаа нэргүй захидал' : 'Танд ирсэн нэргүй захидал');
-  const el = h('section', { class: 'panel letters-panel' },
-    h('div', null,
-      h('h2', { class: 'h-section with-motif' }, motif('heart', 'motif-head'), title),
-      h('p', { class: 'muted small' }, out ? 'Таны нэр харагдахгүй.' : 'Хэн бичсэнийг сүүлийн өдөр мэдэх болно.')),
+  // Хураагдсан мөр: зураг, нэр, сүүлийн захидал.
+  // Илгээх талд таны сонгосон монитагийн зураг, нэр (та өөрөө мэддэг тул нууц биш);
+  // ирсэн талд хэн болохыг нууж асуултын тэмдэгтэй зураг.
+  const ava = h('span', { class: 'thread-ava' });
+  if (!out) ava.append(h('span', { class: 'avatar-q', 'aria-hidden': 'true' }, '?'));
+  const name = h('span', { class: 'thread-name' }, out ? 'Таны монита' : 'Таныг сонгосон хүн');
+  const prevText = h('span', { class: 'thread-prev-text' });
+  const prevTime = h('span', { class: 'thread-prev-time' });
+  const bodyId = 'thread-' + kind;
+  const row = h('button', { class: 'thread-row', type: 'button', 'aria-expanded': 'false', 'aria-controls': bodyId },
+    ava,
+    h('span', { class: 'thread-main' }, name, h('span', { class: 'thread-prev' }, prevText, prevTime)),
+    h('span', { class: 'thread-dot', 'aria-hidden': 'true' }),
+    h('span', { class: 'thread-chev', 'aria-hidden': 'true' }));
+  const body = h('div', { class: 'thread-body', id: bodyId },
+    h('p', { class: 'muted small' }, out ? 'Таны нэр харагдахгүй.' : 'Хэн бичсэнийг сүүлийн өдөр мэдэх болно.'),
     list, empty, form);
+  body.hidden = true;
+  const el = h('li', { class: 'thread' }, row, body);
+  row.addEventListener('click', () => {
+    openThread = openThread === kind ? '' : kind;
+    render();
+  });
 
+  let photoShown;
+  let newestMs = 0;
   el.sync = () => {
     if (out) {
-      const name = S.target ? shortName(S.target) : '';
-      const want = name && name !== '—' ? name : 'Монитадаа нэргүй захидал';
-      if (title.textContent !== want) title.textContent = want;
+      const photo = S.photos[S.targetId] || null;
+      if (photo !== photoShown || !ava.firstChild) {
+        photoShown = photo;
+        ava.replaceChildren(avatar(S.target, photo, 'thread-ava-img'));
+      }
+      const nm = S.target ? shortName(S.target) : '';
+      const want = nm && nm !== '—' ? nm : 'Таны монита';
+      if (name.textContent !== want) name.textContent = want;
+    }
+    // Нээх/хаах: нэг удаад нэг чат нээлттэй.
+    const open = openThread === kind;
+    if (open !== !body.hidden) {
+      body.hidden = !open;
+      el.classList.toggle('open', open);
+      row.setAttribute('aria-expanded', String(open));
+      if (open) toBottom();
     }
     const myKey = (S.assignment && S.assignment.k) || '';
     let msgs;
     if (out) msgs = S.outbox.filter((m) => (m.dir === 'down' && m.k === myKey) || (m.dir === 'up' && (!m.k || m.k === myKey)));
     else msgs = S.inbox;
     msgs = [...msgs].sort((a, b) => toMillis(a.createdAt) - toMillis(b.createdAt));
+    const mineDir = out ? 'down' : 'up';
+    const newest = msgs[msgs.length - 1];
+    // Сүүлийн захидал ба хугацаа (хураагдсан мөрөнд).
+    if (newest) {
+      const t = `${newest.dir === mineDir ? 'Та: ' : ''}${newest.text.replace(/\s+/g, ' ')}`;
+      if (prevText.textContent !== t) prevText.textContent = t;
+      prevTime.textContent = '· ' + relTime(toMillis(newest.createdAt));
+    } else {
+      prevText.textContent = out ? 'Захидал бичээгүй байна' : 'Захидал ирээгүй байна';
+      prevTime.textContent = '';
+    }
+    // Уншаагүй: сүүлийн захидал нь нөгөө хүнийх бөгөөд чатыг нээж үзээгүй.
+    newestMs = newest ? toMillis(newest.createdAt) : 0;
+    if (open && newestMs) markThreadSeen(kind, newestMs);
+    el.classList.toggle('unread', !!newest && newest.dir !== mineDir && newestMs > threadSeen(kind));
     // Захидалд хэзээ ч нэр харуулахгүй: зөвхөн үүргээр нь.
     const otherName = out ? 'Таны монита' : 'Таныг сонгосон хүн';
     const key = JSON.stringify([msgs.map((m) => m.id + toMillis(m.createdAt)), otherName]);
@@ -1479,7 +1573,6 @@ function letterPanel(kind) {
     if (key === last) return;
     const first = last === undefined;
     last = key;
-    const mineDir = out ? 'down' : 'up';
     list.replaceChildren(...msgs.map((m) => {
       const mine = m.dir === mineDir;
       return h('li', { class: 'letter ' + (mine ? 'mine' : 'theirs') },
@@ -1488,7 +1581,6 @@ function letterPanel(kind) {
         h('time', { class: 'letter-time' }, fmtDate(m.createdAt)));
     }));
     list.style.display = msgs.length ? '' : 'none';
-    const newest = msgs[msgs.length - 1];
     if (first || stick || (newest && newest.dir === mineDir)) toBottom();
     empty.textContent = msgs.length ? '' : out ? 'Одоогоор захидал бичээгүй байна.' : 'Одоогоор захидал ирээгүй байна.';
     empty.style.display = msgs.length ? 'none' : '';
@@ -1585,7 +1677,7 @@ function profileContent() {
 }
 
 async function saveInitialAvatar(user) {
-  const { AVATARS } = await import('./avatars.js?v=62');
+  const { AVATARS } = await import('./avatars.js?v=63');
   const avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
   if (!avatar) return;
 
@@ -1649,7 +1741,7 @@ function photoControl() {
 async function openAvatarPicker() {
   let list;
   try {
-    ({ AVATARS: list } = await import('./avatars.js?v=62'));
+    ({ AVATARS: list } = await import('./avatars.js?v=63'));
   } catch (e) {
     toast(errText(e, 'Зургуудыг ачаалж чадсангүй'), 'error');
     return;
