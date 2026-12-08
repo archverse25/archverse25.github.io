@@ -1,11 +1,11 @@
 import {
   h, svg, icons, GIFT_MINI, HERO_ART, DECO_ART, WINTER_SCENE, ensureMotifSprite, motif, setMotif, burst, toast, openDialog, confirmDialog, shortName, genderLabel, fmtPhone, fmtDate, initial, normDay, parseDay, fmtDay, fmtMoney, fmtBudget,
   toMillis, errText,
-} from './ui.js?v=61';
-import * as fb from './fb.js?v=61';
-import { adminContent, startAdminSubs } from './admin.js?v=61';
-import { viewerContent, startViewerSubs } from './viewer.js?v=61';
-import { fileToAvatar, thumbFromDataUrl } from './media.js?v=61';
+} from './ui.js?v=62';
+import * as fb from './fb.js?v=62';
+import { adminContent, startAdminSubs } from './admin.js?v=62';
+import { viewerContent, startViewerSubs } from './viewer.js?v=62';
+import { fileToAvatar, thumbFromDataUrl } from './media.js?v=62';
 
 // ---------- Төлөв ----------
 const S = {
@@ -1419,6 +1419,15 @@ function letterPanel(kind) {
   const send = h('button', { class: 'btn btn-primary btn-small', type: 'submit' }, 'Илгээх', motif('heart', 'motif-inline'));
   const form = h('form', { class: 'letter-form' }, ta, h('div', { class: 'actions' }, send));
   let last;
+  // Захидлууд үргэлж хамгийн сүүлийнхээ (доод талаасаа) харагдана.
+  // Хэрэглэгч дээш гүйлгэж хуучныг уншиж байвал шинэ захидал ирэхэд татахгүй.
+  let stick = true;
+  list.addEventListener('scroll', () => {
+    stick = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
+  }, { passive: true });
+  const toBottom = () => requestAnimationFrame(() => {
+    list.scrollTop = list.scrollHeight;
+  });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1465,7 +1474,10 @@ function letterPanel(kind) {
     // Захидалд хэзээ ч нэр харуулахгүй: зөвхөн үүргээр нь.
     const otherName = out ? 'Таны монита' : 'Таныг сонгосон хүн';
     const key = JSON.stringify([msgs.map((m) => m.id + toMillis(m.createdAt)), otherName]);
+    // Хуудас руу дахин нэмэгдэх үед (таб солих г.м.) гүйлгэлт нь эхэнд очдог тул доош нь буулгана.
+    if (!list.isConnected) toBottom();
     if (key === last) return;
+    const first = last === undefined;
     last = key;
     const mineDir = out ? 'down' : 'up';
     list.replaceChildren(...msgs.map((m) => {
@@ -1476,6 +1488,8 @@ function letterPanel(kind) {
         h('time', { class: 'letter-time' }, fmtDate(m.createdAt)));
     }));
     list.style.display = msgs.length ? '' : 'none';
+    const newest = msgs[msgs.length - 1];
+    if (first || stick || (newest && newest.dir === mineDir)) toBottom();
     empty.textContent = msgs.length ? '' : out ? 'Одоогоор захидал бичээгүй байна.' : 'Одоогоор захидал ирээгүй байна.';
     empty.style.display = msgs.length ? 'none' : '';
   };
@@ -1571,7 +1585,7 @@ function profileContent() {
 }
 
 async function saveInitialAvatar(user) {
-  const { AVATARS } = await import('./avatars.js?v=61');
+  const { AVATARS } = await import('./avatars.js?v=62');
   const avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
   if (!avatar) return;
 
@@ -1635,7 +1649,7 @@ function photoControl() {
 async function openAvatarPicker() {
   let list;
   try {
-    ({ AVATARS: list } = await import('./avatars.js?v=61'));
+    ({ AVATARS: list } = await import('./avatars.js?v=62'));
   } catch (e) {
     toast(errText(e, 'Зургуудыг ачаалж чадсангүй'), 'error');
     return;
