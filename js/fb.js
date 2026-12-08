@@ -4,8 +4,8 @@ import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   doc, collection, query, where, onSnapshot, getDoc, getDocs, getDocFromCache, setDoc,
   deleteDoc, writeBatch, serverTimestamp, terminate, clearIndexedDbPersistence,
-} from '../vendor/firebase.js?v=69';
-import { firebaseConfig } from './config.js?v=69';
+} from '../vendor/firebase.js?v=70';
+import { firebaseConfig } from './config.js?v=70';
 
 
 export const app = initializeApp(firebaseConfig);
@@ -242,7 +242,7 @@ export async function codeOwner(code) {
 }
 
 // Оролцогчид мэдээллээ 1 удаа шинэчлэх эрх олгох (монита явагдаж байх үед). Мэдэгдэл хамт очно.
-export const EDIT_GRANT_NOTICE = 'Танд профайл дээрх мэдээллээ нэг удаа шинэчлэх эрх олгогдлоо. Профайл хэсгээс засаарай.';
+export const EDIT_GRANT_NOTICE = 'Танд профайл дээрх мэдээлэл, зургаа нэг удаа шинэчлэх эрх олгогдлоо. Профайл хэсгээс засаарай.';
 export async function grantEdit(uid) {
   const b = writeBatch(db);
   b.set(doc(db, 'editGrants', uid), { grantedAt: serverTimestamp() });

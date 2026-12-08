@@ -1,7 +1,7 @@
-import { h, svg, icons, toast, confirmDialog, openDialog, shortName, fullName, fmtDate, toMillis, errText, normDay, nextIsoDay, isoDay, parseDay } from './ui.js?v=69';
-import * as fb from './fb.js?v=69';
-import { makeMatching, validateMatching, validateCycle, matchReport, planRemoval, plannedGoldenCount, yearOf, isGolden, giverOf, YEAR_RULE, YEAR_RANGE } from './matching.js?v=69';
-import { fileToPages } from './media.js?v=69';
+import { h, svg, icons, toast, confirmDialog, openDialog, shortName, fullName, fmtDate, toMillis, errText, normDay, nextIsoDay, isoDay, parseDay } from './ui.js?v=70';
+import * as fb from './fb.js?v=70';
+import { makeMatching, validateMatching, validateCycle, matchReport, planRemoval, plannedGoldenCount, yearOf, isGolden, giverOf, YEAR_RULE, YEAR_RANGE } from './matching.js?v=70';
+import { fileToPages } from './media.js?v=70';
 
 export function startAdminSubs(S, render, loud) {
   fb.ensureConfig().catch(loud('config'));
@@ -321,7 +321,7 @@ async function exportExcel(ctx, btn) {
   if (!users.length) return toast('Оролцогч алга байна.');
   btn.disabled = true;
   try {
-    const XLSX = await import('../vendor/xlsx.js?v=69');
+    const XLSX = await import('../vendor/xlsx.js?v=70');
     const rows = users.map((u, i) => {
       return {
         '№': i + 1,
@@ -377,12 +377,12 @@ function grantAction(ctx, u) {
   const draw = () => {
     const pending = (S.admin.grants || new Set()).has(u.id);
     const btn = h('button', { class: 'btn ' + (pending ? 'btn-ghost' : 'btn-primary'), type: 'button' },
-      pending ? 'Эрхийг цуцлах' : 'Мэдээллээ 1 удаа шинэчлэх эрх олгох');
+      pending ? 'Эрхийг цуцлах' : 'Мэдээлэл, зургаа 1 удаа шинэчлэх эрх олгох');
     btn.addEventListener('click', async () => {
       if (!pending) {
         const ok = await confirmDialog({
           title: 'Мэдээлэл шинэчлэх эрх олгох уу?',
-          body: `${shortName(u)} профайл хэсгээсээ мэдээллээ нэг удаа засах боломжтой болно. Хадгалмагц эрх хаагдана. Түүнд мэдэгдэл очно.`,
+          body: `${shortName(u)} профайл хэсгээсээ мэдээлэл, зургаа нэг удаа шинэчлэх боломжтой болно. Мэдээллээ хадгалмагц эрх хаагдана. Түүнд мэдэгдэл очно.`,
           ok: 'Эрх олгох',
         });
         if (!ok) return;
@@ -406,8 +406,8 @@ function grantAction(ctx, u) {
     });
     box.replaceChildren(
       h('p', { class: 'muted small' }, pending
-        ? 'Мэдээллээ 1 удаа шинэчлэх эрх олгосон. Оролцогч засаж хадгалмагц эрх хаагдана.'
-        : 'Монита явагдаж байх үед оролцогч мэдээллээ өөрөө засах боломжгүй.'),
+        ? 'Мэдээлэл, зургаа 1 удаа шинэчлэх эрх олгосон. Оролцогч мэдээллээ хадгалмагц эрх хаагдана.'
+        : 'Монита явагдаж байх үед оролцогч мэдээлэл, зургаа өөрөө солих боломжгүй.'),
       btn);
   };
   draw();

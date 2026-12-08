@@ -1,11 +1,11 @@
 import {
   h, svg, icons, GIFT_MINI, HERO_ART, DECO_ART, WINTER_SCENE, ensureMotifSprite, motif, setMotif, burst, toast, openDialog, confirmDialog, shortName, genderLabel, fmtPhone, fmtDate, initial, normDay, parseDay, fmtDay, fmtMoney, fmtBudget,
   toMillis, errText,
-} from './ui.js?v=69';
-import * as fb from './fb.js?v=69';
-import { adminContent, startAdminSubs } from './admin.js?v=69';
-import { viewerContent, startViewerSubs } from './viewer.js?v=69';
-import { fileToAvatar, thumbFromDataUrl } from './media.js?v=69';
+} from './ui.js?v=70';
+import * as fb from './fb.js?v=70';
+import { adminContent, startAdminSubs } from './admin.js?v=70';
+import { viewerContent, startViewerSubs } from './viewer.js?v=70';
+import { fileToAvatar, thumbFromDataUrl } from './media.js?v=70';
 
 // ---------- Төлөв ----------
 const S = {
@@ -1671,7 +1671,7 @@ function profileContent() {
   if (S.editing) left.push(keep('form:profile', () => profileForm(S.profile)));
   else {
     left.push(titleBlock('Миний мэдээлэл', S.profile));
-    if (grant) left.push(h('p', { class: 'note' }, 'Админ танд мэдээллээ нэг удаа шинэчлэх эрх өглөө. Хадгалсны дараа эрх хаагдана.'));
+    if (grant) left.push(h('p', { class: 'note' }, 'Админ танд мэдээлэл, профайл зургаа нэг удаа шинэчлэх эрх өглөө. Мэдээллээ хадгалмагц эрх хаагдана.'));
     left.push(locked
       ? h('p', { class: 'note' }, 'Монита явагдаж байх үед мэдээллээ өөрчлөх боломжгүй.')
       : h('div', { class: 'actions' },
@@ -1696,7 +1696,7 @@ function profileContent() {
 }
 
 async function saveInitialAvatar(user) {
-  const { AVATARS } = await import('./avatars.js?v=69');
+  const { AVATARS } = await import('./avatars.js?v=70');
   const avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
   if (!avatar) return;
 
@@ -1746,7 +1746,8 @@ function photoControl() {
   const el = h('section', { class: 'photo-control' }, pic, h('div', { class: 'photo-side' }, actions, status));
   el.sync = () => {
     const photo = S.photos[S.user.uid] || null;
-    const locked = S.config.state === 'active';
+    // Админ 1 удаагийн засах эрх олгосон бол зургаа ч солино.
+    const locked = S.config.state === 'active' && !S.editGrant;
     const key = [photo, locked, S.profile && S.profile.firstName].join('|');
     if (key === last) return;
     last = key;
@@ -1760,7 +1761,7 @@ function photoControl() {
 async function openAvatarPicker() {
   let list;
   try {
-    ({ AVATARS: list } = await import('./avatars.js?v=69'));
+    ({ AVATARS: list } = await import('./avatars.js?v=70'));
   } catch (e) {
     toast(errText(e, 'Зургуудыг ачаалж чадсангүй'), 'error');
     return;

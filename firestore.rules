@@ -23,6 +23,10 @@ service cloud.firestore {
 
     function assignPath(uid) { return /databases/$(database)/documents/assignments/$(uid); }
     // Оролцогч админы олгосон 1 удаагийн засах эрхээ энэ бичилтээр ашиглаж (устгаж) байна.
+    // Админы олгосон 1 удаагийн засах эрх хүчинтэй байна (профайл зураг солих).
+    function hasEditGrant() {
+      return exists(/databases/$(database)/documents/editGrants/$(request.auth.uid));
+    }
     function usesEditGrant() {
       return exists(/databases/$(database)/documents/editGrants/$(request.auth.uid))
         && !existsAfter(/databases/$(database)/documents/editGrants/$(request.auth.uid));
@@ -108,23 +112,23 @@ service cloud.firestore {
         || (isActive() && iChose(uid))
         || (isFinal() && choseMe(uid))
       );
-      allow create, update: if signedIn() && me() == uid && isOpen()
+      allow create, update: if signedIn() && me() == uid && (isOpen() || hasEditGrant())
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && request.resource.data.keys().hasOnly(['data', 'updatedAt'])
         && request.resource.data.data is string
         && request.resource.data.data.size() < 250000;
-      allow delete: if isAdmin() || (signedIn() && me() == uid && isOpen());
+      allow delete: if isAdmin() || (signedIn() && me() == uid && (isOpen() || hasEditGrant()));
     }
 
     // Админы жагсаалтад харагдах жижиг зураг
     match /thumbs/{uid} {
       allow get, list: if isAdmin() || isViewer();
-      allow create, update: if signedIn() && me() == uid && isOpen()
+      allow create, update: if signedIn() && me() == uid && (isOpen() || hasEditGrant())
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && request.resource.data.keys().hasOnly(['data', 'updatedAt'])
         && request.resource.data.data is string
         && request.resource.data.data.size() < 30000;
-      allow delete: if isAdmin() || (signedIn() && me() == uid && isOpen());
+      allow delete: if isAdmin() || (signedIn() && me() == uid && (isOpen() || hasEditGrant()));
     }
 
     // Оюутны код давхцахгүй
