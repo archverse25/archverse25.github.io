@@ -1070,7 +1070,9 @@ ul.change-list li::before { content: ''; position: absolute; left: 0; top: .6em;
 }
 
 /* Картын дээд ирмэг дээр хунгарласан цас */
-.panel, .tblock, .countdown, .dialog { position: relative; }
+.panel, .tblock, .countdown { position: relative; }
+/* Цонх дэлгэц дээр тогтмол байна (relative болговол хуудасны оройд гарч, ард талын хуудас дээш гүйдэг). */
+.dialog { position: fixed; }
 .panel::before, .tblock::before, .countdown::before, .dialog::before {
   content: ''; position: absolute; left: 14px; right: 14px; top: -3px; height: 12px; pointer-events: none; z-index: 2;
   background: var(--svg-snowcap) repeat-x 0 0 / 120px 12px;
