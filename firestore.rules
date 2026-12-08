@@ -92,6 +92,7 @@ service cloud.firestore {
       allow get: if signedIn() && (
         me() == uid
         || isAdmin()
+        || isViewer()
         || (isActive() && iChose(uid))
         || (isFinal() && choseMe(uid))
       );
@@ -105,7 +106,7 @@ service cloud.firestore {
 
     // Админы жагсаалтад харагдах жижиг зураг
     match /thumbs/{uid} {
-      allow get, list: if isAdmin();
+      allow get, list: if isAdmin() || isViewer();
       allow create, update: if signedIn() && me() == uid && isOpen()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && request.resource.data.keys().hasOnly(['data', 'updatedAt'])
@@ -202,8 +203,15 @@ service cloud.firestore {
 
     // Мэдэгдэл
     match /notifications/{id} {
-      allow read: if isAdmin() || (signedIn() && (resource.data.to == me() || resource.data.to == 'all'));
-      allow create, delete: if isAdmin();
+      allow read: if isAdmin() || isViewer() || (signedIn() && (resource.data.to == me() || resource.data.to == 'all'));
+      // Холболт харагч мэдэгдэл илгээж, зөвхөн өөрийн илгээснийг устгана.
+      allow create: if isAdmin() || (isViewer()
+        && request.resource.data.keys().hasOnly(['to', 'text', 'createdAt', 'from'])
+        && request.resource.data.from == me()
+        && request.resource.data.to is string && request.resource.data.to.size() > 0 && request.resource.data.to.size() < 200
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
+        && request.resource.data.createdAt == request.time);
+      allow delete: if isAdmin() || (isViewer() && resource.data.from == me());
     }
 
     // Нүүр хуудасны зар

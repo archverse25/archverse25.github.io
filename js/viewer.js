@@ -1,8 +1,8 @@
-// "Холболт харах" эрх: оролцогчид болон хэн хэнтэй холбогдсоныг зөвхөн харна.
-// Энэ хуудаснаас юу ч өөрчлөгдөхгүй (Firestore-ийн дүрэм ч зөвхөн уншихыг зөвшөөрнө).
-import { h, svg, icons, shortName, toMillis } from './ui.js?v=64';
-import * as fb from './fb.js?v=64';
-import { isGolden } from './matching.js?v=64';
+// "Холболт харах" эрх (2-р админ): оролцогчид, тэдний профайл, хэн хэнтэй холбогдсоныг харж,
+// оролцогчдод мэдэгдэл илгээнэ. Монита эхлүүлэх, хүн хасах зэрэг бусад үйлдэл хийхгүй.
+import { h, svg, icons, shortName, fullName, toMillis, fmtDate, openDialog, confirmDialog, toast, errText } from './ui.js?v=65';
+import * as fb from './fb.js?v=65';
+import { isGolden } from './matching.js?v=65';
 
 export function startViewerSubs(S, render, loud) {
   const u1 = fb.watch.allUsers((list) => {
@@ -14,9 +14,19 @@ export function startViewerSubs(S, render, loud) {
     S.view.assign = m;
     render();
   }, loud('viewer-assignments'));
+  const u3 = fb.watch.allThumbs((m) => {
+    S.view.thumbs = m;
+    render();
+  }, () => {});
+  const u4 = fb.watch.allNotifications((list) => {
+    S.view.notifications = list.sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+    render();
+  }, () => {});
   return () => {
     u1();
     u2();
+    u3();
+    u4();
   };
 }
 
@@ -26,23 +36,83 @@ function stat(label, value) {
     h('span', { class: 'stat-label' }, label));
 }
 
+const SUBS = [['matches', 'Холболт'], ['notify', 'Мэдэгдэл']];
+
 export function viewerContent(ctx) {
   const { S } = ctx;
+  const sub = S.view.sub || 'matches';
+  const nav = h('div', { class: 'subnav', role: 'tablist', 'aria-label': 'Хэсэг' },
+    SUBS.map(([id, label]) =>
+      h('button', {
+        class: 'subnav-btn' + (sub === id ? ' active' : ''),
+        type: 'button',
+        role: 'tab',
+        'aria-selected': sub === id ? 'true' : 'false',
+        onclick: () => {
+          S.view.sub = id;
+          ctx.render();
+        },
+      }, label)));
+  const head = h('header', { class: 'page-head' }, h('h1', { class: 'h-display' }, 'Холболт'));
+  return [head, nav, ...(sub === 'notify' ? notifySection(ctx) : matchesSection(ctx))];
+}
+
+// Оролцогчид (өөрийгөө оруулахгүй; монита эхэлсэн бол зөвхөн холбогдсон оролцогчид).
+function participants(S) {
   const assign = S.view.assign || {};
   const active = S.config.state === 'active';
   const all = S.view.users || [];
   const byId = Object.fromEntries(all.map((u) => [u.id, u]));
-  // Өөрийгөө (монитад оролцохгүй) жагсаалтад оруулахгүй; монита эхэлсэн бол зөвхөн холбогдсон оролцогчид.
   const me = S.user && S.user.uid;
-  const users = all.filter((u) => u.id !== me && u.studentCode && (!active || byId[assign[u.id]]));
+  return { byId, users: all.filter((u) => u.id !== me && u.studentCode && (!active || byId[assign[u.id]])) };
+}
+
+function miniAvatar(S, u) {
+  const thumb = (S.view.thumbs || {})[u.id];
+  return thumb
+    ? h('img', { class: 'avatar-xs', src: thumb, alt: '' })
+    : h('span', { class: 'avatar-xs avatar-empty', 'aria-hidden': 'true' }, (u.firstName || '?')[0].toUpperCase());
+}
+
+// Оролцогчийн профайл: зураг, овог нэр, код, хүйс, утас, hint, дургүй зүйл, Gmail, монита.
+async function details(ctx, u) {
+  const { S } = ctx;
+  const assign = S.view.assign || {};
+  const { byId } = participants(S);
+  let photo = null;
+  try {
+    photo = await fb.getPhoto(u.id);
+  } catch (_) {
+    photo = (S.view.thumbs || {})[u.id] || null;
+  }
+  const t = byId[assign[u.id]];
+  openDialog(h('div', { class: 'stack' },
+    ctx.titleBlock(fullName(u), u, {
+      golden: false,
+      photo,
+      extra: [
+        ctx.cell('Gmail', u.email ? h('a', { href: 'mailto:' + u.email, class: 'tel' }, u.email) : '—', 'wide'),
+        S.config.state === 'active' ? ctx.cell('Монита', t ? `${t.studentCode} ${shortName(t)}` : '—', 'wide') : null,
+      ],
+    })),
+  { title: 'Оролцогч', wide: true });
+}
+
+function nameButton(ctx, u) {
+  return h('span', { class: 'name-cell' },
+    miniAvatar(ctx.S, u),
+    h('button', { class: 'linklike', type: 'button', onclick: () => details(ctx, u) }, shortName(u)));
+}
+
+function matchesSection(ctx) {
+  const { S } = ctx;
+  const assign = S.view.assign || {};
+  const active = S.config.state === 'active';
+  const { byId, users } = participants(S);
   const linked = users.filter((u) => byId[assign[u.id]]).length;
   const goldenPairs = active ? Object.keys(assign).filter((g) => isGolden(assign, g)).length / 2 : 0;
 
-  const head = h('header', { class: 'page-head' },
-    h('h1', { class: 'h-display' }, 'Холболт'),
-    h('p', { class: 'muted' }, 'Танд зөвхөн харах эрх өгсөн. Энэ хуудаснаас юу ч өөрчлөгдөхгүй.'));
   const waiting = active ? null : h('p', { class: 'note' }, 'Монита эхлээгүй байна. Эхэлмэгц хэн хэнтэй холбогдсон нь энд харагдана.');
-
   const stats = h('div', { class: 'stats', role: 'group', 'aria-label': 'Тоон мэдээлэл' },
     stat('Оролцогч', users.length),
     stat('Холбогдсон', linked),
@@ -70,11 +140,11 @@ export function viewerContent(ctx) {
     return h('tr', { class: g ? 'is-golden' : null, 'data-assigned': t ? 'true' : 'false' },
       h('td', { class: 'c-num', 'data-label': '№' }, String(i + 1)),
       h('td', { class: 'c-code', 'data-label': 'Код' }, u.studentCode),
-      h('td', { class: 'c-name', 'data-label': 'Нэр' }, shortName(u)),
+      h('td', { class: 'c-name', 'data-label': 'Нэр' }, nameButton(ctx, u)),
       h('td', { class: 'c-gender', 'data-label': 'Хүйс' }, u.gender === 'male' ? 'Эр' : 'Эм'),
       h('td', { class: 'c-tcode', 'data-label': 'Монитагийн код' }, t ? t.studentCode : '—'),
       h('td', { class: 'c-tname', 'data-label': 'Монитагийн нэр' },
-        t ? shortName(t) : '—',
+        t ? nameButton(ctx, t) : '—',
         g ? h('span', { class: 'gold-mark', title: 'Алтан монита' }, ' ✦') : null));
   });
 
@@ -94,5 +164,80 @@ export function viewerContent(ctx) {
         rows.length ? null : h('p', { class: 'empty' }, 'Хайлтад тохирох оролцогч алга.'))
       : h('p', { class: 'empty' }, 'Одоогоор бүртгүүлсэн оролцогч алга.');
 
-  return [head, waiting, stats, search, table];
+  return [waiting, stats, search, table];
+}
+
+// ---------- Мэдэгдэл илгээх ----------
+function notifySection(ctx) {
+  const { S } = ctx;
+  const composer = ctx.keep('viewer:composer', () => composerForm(ctx));
+  composer.sync();
+  const { byId } = participants(S);
+  const me = S.user && S.user.uid;
+  const list = S.view.notifications || [];
+  const sent = h('section', { class: 'panel' },
+    h('h2', { class: 'h-section' }, 'Илгээсэн мэдэгдэл'),
+    list.length
+      ? h('ol', { class: 'notes' }, list.map((n) => {
+        const u = byId[n.to];
+        return h('li', { class: 'notice' },
+          h('p', { class: 'notice-to' }, n.to === 'all' ? 'Бүх оролцогчид' : u ? `${u.studentCode} ${shortName(u)}` : 'Оролцогч'),
+          h('p', { class: 'notice-text' }, n.text),
+          h('div', { class: 'notice-foot' },
+            h('time', { class: 'notice-time' }, fmtDate(n.createdAt)),
+            n.from && n.from === me
+              ? h('button', {
+                class: 'btn btn-small btn-ghost', type: 'button', onclick: async () => {
+                  const ok = await confirmDialog({ title: 'Мэдэгдлийг устгах уу?', ok: 'Устгах', danger: true });
+                  if (!ok) return;
+                  fb.deleteNotification(n.id).catch((e) => toast(errText(e), 'error'));
+                },
+              }, 'Устгах')
+              : null));
+      }))
+      : h('p', { class: 'empty' }, 'Илгээсэн мэдэгдэл алга.'));
+  return [composer, sent];
+}
+
+function composerForm(ctx) {
+  const { S } = ctx;
+  const select = h('select', { class: 'input', id: 'viewer-to' });
+  const text = h('textarea', { class: 'input textarea', id: 'viewer-text', rows: '4', maxlength: '1000', placeholder: 'Мэдэгдлийн агуулга' });
+  const send = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Илгээх');
+  let sig = '';
+  const form = h('form', { class: 'panel form' },
+    h('h2', { class: 'h-section' }, 'Мэдэгдэл илгээх'),
+    h('div', { class: 'field' }, h('label', { class: 'label', for: 'viewer-to' }, 'Хэнд'), select),
+    h('div', { class: 'field' }, h('label', { class: 'label', for: 'viewer-text' }, 'Агуулга'), text),
+    h('div', { class: 'actions' }, send));
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = text.value.trim();
+    if (!msg) {
+      text.focus();
+      return;
+    }
+    send.disabled = true;
+    try {
+      await fb.sendNotification(select.value, msg, S.user.uid);
+      text.value = '';
+      toast('Илгээлээ');
+    } catch (er) {
+      toast(errText(er), 'error');
+    } finally {
+      send.disabled = false;
+    }
+  });
+  form.sync = () => {
+    const { users } = participants(S);
+    const next = users.map((u) => u.id + u.studentCode + u.lastName + u.firstName).join('|');
+    if (next === sig) return;
+    sig = next;
+    const val = select.value || 'all';
+    select.replaceChildren(
+      h('option', { value: 'all' }, 'Бүх оролцогчид'),
+      ...users.map((u) => h('option', { value: u.id }, `${u.studentCode} ${shortName(u)}`)));
+    select.value = [...select.options].some((o) => o.value === val) ? val : 'all';
+  };
+  return form;
 }

@@ -1,11 +1,11 @@
 import {
   h, svg, icons, GIFT_MINI, HERO_ART, DECO_ART, WINTER_SCENE, ensureMotifSprite, motif, setMotif, burst, toast, openDialog, confirmDialog, shortName, genderLabel, fmtPhone, fmtDate, initial, normDay, parseDay, fmtDay, fmtMoney, fmtBudget,
   toMillis, errText,
-} from './ui.js?v=64';
-import * as fb from './fb.js?v=64';
-import { adminContent, startAdminSubs } from './admin.js?v=64';
-import { viewerContent, startViewerSubs } from './viewer.js?v=64';
-import { fileToAvatar, thumbFromDataUrl } from './media.js?v=64';
+} from './ui.js?v=65';
+import * as fb from './fb.js?v=65';
+import { adminContent, startAdminSubs } from './admin.js?v=65';
+import { viewerContent, startViewerSubs } from './viewer.js?v=65';
+import { fileToAvatar, thumbFromDataUrl } from './media.js?v=65';
 
 // ---------- Төлөв ----------
 const S = {
@@ -30,7 +30,7 @@ const S = {
   editing: false,
   seenAtOpen: 0,
   admin: { users: [], assign: {}, notifications: [], votes: [], admins: [], viewers: [], sub: sessionGet('monita:adminSub') || 'people', q: '' },
-  view: { users: [], assign: {}, q: '', ready: false },
+  view: { users: [], assign: {}, q: '', ready: false, thumbs: {}, notifications: [], sub: 'matches' },
 };
 window.__monita = S; // алдаа шалгахад хэрэгтэй
 
@@ -337,7 +337,7 @@ fb.onUser((user) => {
     stopAll('v:');
     stopAll('ph:');
     S.photos = {};
-    S.view = { users: [], assign: {}, q: '', ready: false };
+    S.view = { users: [], assign: {}, q: '', ready: false, thumbs: {}, notifications: [], sub: 'matches' };
     Object.assign(S, {
       profile: undefined, isAdmin: undefined, isViewer: false, config: undefined, assignment: undefined, targetId: undefined,
       target: undefined, giverId: undefined, giver: undefined, notifications: [], loadError: null, reads: null,
@@ -1017,7 +1017,7 @@ function tabContent() {
   if (S.tab === 'admin' && S.isAdmin) {
     return adminContent({ S, keep, forget, render, adFigure, titleBlock, cell });
   }
-  if (S.tab === 'matches' && S.isViewer) return viewerContent({ S, keep, render });
+  if (S.tab === 'matches' && S.isViewer) return viewerContent({ S, keep, render, titleBlock, cell });
   if (!S.profile) return registerContent();
   if (S.tab === 'profile') return profileContent();
   if (S.tab === 'notifications') return notificationsContent();
@@ -1682,7 +1682,7 @@ function profileContent() {
 }
 
 async function saveInitialAvatar(user) {
-  const { AVATARS } = await import('./avatars.js?v=64');
+  const { AVATARS } = await import('./avatars.js?v=65');
   const avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
   if (!avatar) return;
 
@@ -1746,7 +1746,7 @@ function photoControl() {
 async function openAvatarPicker() {
   let list;
   try {
-    ({ AVATARS: list } = await import('./avatars.js?v=64'));
+    ({ AVATARS: list } = await import('./avatars.js?v=65'));
   } catch (e) {
     toast(errText(e, 'Зургуудыг ачаалж чадсангүй'), 'error');
     return;

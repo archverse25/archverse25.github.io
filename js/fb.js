@@ -4,8 +4,8 @@ import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   doc, collection, query, where, onSnapshot, getDoc, getDocs, getDocFromCache, setDoc,
   deleteDoc, writeBatch, serverTimestamp, terminate, clearIndexedDbPersistence,
-} from '../vendor/firebase.js?v=64';
-import { firebaseConfig } from './config.js?v=64';
+} from '../vendor/firebase.js?v=65';
+import { firebaseConfig } from './config.js?v=65';
 
 
 export const app = initializeApp(firebaseConfig);
@@ -387,8 +387,9 @@ export const NOTICE = {
   changed: 'Таны монита өөрчлөгдлөө. Шинэ монитагийн мэдээллийг нүүр хуудаснаас харна уу.',
 };
 
-export function sendNotification(to, text) {
-  return setDoc(doc(collection(db, 'notifications')), { to, text, createdAt: serverTimestamp() });
+// from: холболт харагч илгээвэл түүний uid (дүрэм үүгээр л өөрийнхийг нь устгуулна).
+export function sendNotification(to, text, from) {
+  return setDoc(doc(collection(db, 'notifications')), { to, text, createdAt: serverTimestamp(), ...(from ? { from } : {}) });
 }
 export const deleteNotification = (id) => deleteDoc(doc(db, 'notifications', id));
 
