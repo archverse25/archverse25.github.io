@@ -4,8 +4,8 @@ import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   doc, collection, query, where, onSnapshot, getDoc, getDocs, getDocFromCache, setDoc,
   deleteDoc, writeBatch, serverTimestamp, terminate, clearIndexedDbPersistence,
-} from '../vendor/firebase.js?v=66';
-import { firebaseConfig } from './config.js?v=66';
+} from '../vendor/firebase.js?v=67';
+import { firebaseConfig } from './config.js?v=67';
 
 
 export const app = initializeApp(firebaseConfig);
@@ -289,8 +289,17 @@ export function newKey() {
 }
 
 // Нэргүй захидал. t = бэлэг авагч (thread), dir: 'down' = түүнийг сонгосон хүнээс, 'up' = өөрөөс нь.
-export function sendLetter({ t, dir, k, text }) {
-  return setDoc(doc(collection(db, 'letters')), { t, dir, k: k || '', text, createdAt: serverTimestamp() });
+// Instagram зэрэг апп доторх хөтөч удаан унтаад сэрэхэд нэвтрэлтийн түлхүүр нь хуучирсан байж
+// эхний бичилт "эрх алга" гэж буцаж болдог. Тэр үед түлхүүрийг шинэчлээд нэг удаа дахин илгээнэ.
+export async function sendLetter({ t, dir, k, text }) {
+  const write = () => setDoc(doc(collection(db, 'letters')), { t, dir, k: k || '', text, createdAt: serverTimestamp() });
+  try {
+    return await write();
+  } catch (e) {
+    if (!e || e.code !== 'permission-denied' || !auth.currentUser) throw e;
+    await Promise.resolve().then(() => auth.currentUser.getIdToken(true)).catch(() => {});
+    return write();
+  }
 }
 
 export async function savePhoto(uid, data, thumb) {

@@ -1,9 +1,9 @@
 // "Холболт харах" эрх (2-р админ): оролцогчид, тэдний профайл, хэн хэнтэй холбогдсоныг харж,
 // оролцогчдод мэдэгдэл илгээнэ. Монита эхлүүлэх, хүн хасах зэрэг бусад үйлдэл хийхгүй.
-import { h, svg, icons, shortName, fullName, toMillis, fmtDate, openDialog, confirmDialog, toast, errText } from './ui.js?v=66';
-import * as fb from './fb.js?v=66';
-import { isGolden, plannedGoldenCount, yearOf } from './matching.js?v=66';
-import { statsPanel, courseLabel } from './admin.js?v=66';
+import { h, svg, icons, shortName, fullName, toMillis, fmtDate, openDialog, confirmDialog, toast, errText } from './ui.js?v=67';
+import * as fb from './fb.js?v=67';
+import { isGolden, plannedGoldenCount, yearOf } from './matching.js?v=67';
+import { statsPanel, courseLabel } from './admin.js?v=67';
 
 export function startViewerSubs(S, render, loud) {
   const u1 = fb.watch.allUsers((list) => {
