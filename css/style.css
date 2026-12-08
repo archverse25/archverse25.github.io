@@ -311,6 +311,7 @@ h1, h2, h3 { margin: 0; font-weight: 400; }
 /* компьютер дээр 2 багана */
 .home-grid { display: grid; gap: 24px; }
 .home-col { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.home-single { width: 100%; max-width: 760px; margin-inline: auto; }
 @media (min-width: 1000px) {
   .home-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 28px; }
   .home-col { gap: 28px; }

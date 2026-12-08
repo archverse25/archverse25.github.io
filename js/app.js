@@ -1,11 +1,11 @@
 import {
   h, svg, icons, GIFT_MINI, HERO_ART, DECO_ART, WINTER_SCENE, ensureMotifSprite, motif, setMotif, burst, toast, openDialog, confirmDialog, shortName, genderLabel, fmtPhone, fmtDate, initial, normDay, parseDay, fmtDay, fmtMoney, fmtBudget,
   toMillis, errText,
-} from './ui.js?v=63';
-import * as fb from './fb.js?v=63';
-import { adminContent, startAdminSubs } from './admin.js?v=63';
-import { viewerContent, startViewerSubs } from './viewer.js?v=63';
-import { fileToAvatar, thumbFromDataUrl } from './media.js?v=63';
+} from './ui.js?v=64';
+import * as fb from './fb.js?v=64';
+import { adminContent, startAdminSubs } from './admin.js?v=64';
+import { viewerContent, startViewerSubs } from './viewer.js?v=64';
+import { fileToAvatar, thumbFromDataUrl } from './media.js?v=64';
 
 // ---------- Төлөв ----------
 const S = {
@@ -586,7 +586,7 @@ function announceLetters(kind, before, after, incomingDir) {
     return;
   }
   const known = new Set(before.map((m) => m.id));
-  if (after.some((m) => !known.has(m.id) && m.dir === incomingDir)) toast('Шинэ нэргүй захидал ирлээ');
+  if (S.tab !== 'letters' && after.some((m) => !known.has(m.id) && m.dir === incomingDir)) toast('Шинэ нэргүй захидал ирлээ');
 }
 
 let notifReady = false;
@@ -693,11 +693,12 @@ function render() {
   });
 }
 
-const THEME_COLORS = { home: '#2A1450', profile: '#1D1A52', notifications: '#2F1447', admin: '#150E38' };
+const THEME_COLORS = { home: '#2A1450', letters: '#2A1450', profile: '#1D1A52', notifications: '#2F1447', admin: '#150E38' };
 // ---------- Хөвөх дүрсүүд (зүрх, цэцэг, бэлэг, од) ----------
 // Хуудас бүрт өөр холимог: нүүр бэлэг, зүрхтэй; профайл цэцэгтэй; мэдэгдэл одтой; админ тайван.
 const AMBIENT_MIX = {
   home: ['heart', 'gift', 'snow', 'bauble', 'heart', 'tree', 'flower', 'spark'],
+  letters: ['heart', 'snow', 'heart', 'spark', 'flower', 'heart'],
   profile: ['flower', 'snow', 'heart', 'bauble', 'flower', 'spark'],
   notifications: ['spark', 'snow', 'heart', 'gift', 'bauble'],
   admin: ['snow', 'spark', 'heart'],
@@ -897,7 +898,7 @@ function draw() {
   const lights = garland();
   lights.classList.remove('on-top');
   patch(root, [topbar(tabs), lights, screens.main, installBanner(), tabbar(tabs), deco]);
-  if (S.tab === 'home') markLettersSeen();
+  if (S.tab === 'letters') markLettersSeen();
 }
 
 // ---------- Уншаагүй захидал ----------
@@ -980,8 +981,9 @@ function loadingView() {
 function availableTabs() {
   // Холболт харагч (монитад оролцохгүй, админ биш): ганц "Холболт" хуудас.
   if (S.isViewer && !S.isAdmin) return [{ id: 'matches', label: 'Холболт', icon: 'grid' }];
-  const t = [{ id: 'home', label: 'Нүүр', icon: 'home', badge: S.tab === 'home' ? 0 : unreadLetters() }];
+  const t = [{ id: 'home', label: 'Нүүр', icon: 'home' }];
   if (S.profile) {
+    t.push({ id: 'letters', label: 'Захидал', icon: 'mail', badge: S.tab === 'letters' ? 0 : unreadLetters() });
     t.push({ id: 'profile', label: 'Профайл', icon: 'user' });
     t.push({ id: 'notifications', label: 'Мэдэгдэл', icon: 'bell', badge: unreadCount() });
   }
@@ -1019,6 +1021,7 @@ function tabContent() {
   if (!S.profile) return registerContent();
   if (S.tab === 'profile') return profileContent();
   if (S.tab === 'notifications') return notificationsContent();
+  if (S.tab === 'letters') return lettersContent();
   return homeContent();
 }
 
@@ -1215,7 +1218,6 @@ function homeContent() {
   out.push(countdownView());
   out.push(daySection(c));
   const left = [];
-  const right = [];
   const goldenReveal = c.finalDay && S.giverId && S.giverId === S.targetId && S.target;
   if (goldenReveal) {
     left.push(wrapped('gold:' + S.targetId, titleBlock('Таны монита', S.target, { golden: true, note: 'Та хоёр бие биенээ сонгосон алтан монита байлаа.' }), 'Сүүлийн өдрийн нууцыг нээх', true));
@@ -1223,14 +1225,9 @@ function homeContent() {
     if (c.finalDay) left.push(revealSection());
     left.push(targetSection());
   }
-  const lp = keep('letters', () => lettersPanel());
-  lp.sync();
-  right.push(lp);
-  const colL = keep('home:left', () => h('div', { class: 'home-col' }));
-  const colR = keep('home:right', () => h('div', { class: 'home-col' }));
+  const colL = keep('home:left', () => h('div', { class: 'home-col home-single' }));
   patch(colL, left);
-  patch(colR, right);
-  out.push(keep('home:grid', () => h('div', { class: 'home-grid' }, colL, colR)));
+  out.push(colL);
   out.push(announcementsSection());
   return out;
 }
@@ -1440,11 +1437,19 @@ function relTime(ms) {
   return `${dt.getMonth() + 1}/${dt.getDate()}`;
 }
 
+function lettersContent() {
+  const head = h('header', { class: 'page-head' }, h('h1', { class: 'h-display' }, 'Захидал'));
+  if (S.config.state !== 'active') {
+    return [head, h('section', { class: 'panel letters-panel' }, h('p', { class: 'muted' }, 'Монита эхлээгүй байна.'))];
+  }
+  const lp = keep('letters', () => lettersPanel());
+  lp.sync();
+  return [head, lp];
+}
+
 function lettersPanel() {
   const threads = h('ul', { class: 'threads' });
-  const el = h('section', { class: 'panel letters-panel' },
-    h('h2', { class: 'h-section with-motif' }, motif('heart', 'motif-head'), 'Нэргүй захидал'),
-    threads);
+  const el = h('section', { class: 'panel letters-panel' }, threads);
   el.sync = () => {
     const kids = [];
     if (S.target) kids.push(keep('letters:out', () => letterThread('out')));
@@ -1677,7 +1682,7 @@ function profileContent() {
 }
 
 async function saveInitialAvatar(user) {
-  const { AVATARS } = await import('./avatars.js?v=63');
+  const { AVATARS } = await import('./avatars.js?v=64');
   const avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
   if (!avatar) return;
 
@@ -1741,7 +1746,7 @@ function photoControl() {
 async function openAvatarPicker() {
   let list;
   try {
-    ({ AVATARS: list } = await import('./avatars.js?v=63'));
+    ({ AVATARS: list } = await import('./avatars.js?v=64'));
   } catch (e) {
     toast(errText(e, 'Зургуудыг ачаалж чадсангүй'), 'error');
     return;

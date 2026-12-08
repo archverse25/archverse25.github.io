@@ -1,8 +1,8 @@
 // "Холболт харах" эрх: оролцогчид болон хэн хэнтэй холбогдсоныг зөвхөн харна.
 // Энэ хуудаснаас юу ч өөрчлөгдөхгүй (Firestore-ийн дүрэм ч зөвхөн уншихыг зөвшөөрнө).
-import { h, svg, icons, shortName, toMillis } from './ui.js?v=63';
-import * as fb from './fb.js?v=63';
-import { isGolden } from './matching.js?v=63';
+import { h, svg, icons, shortName, toMillis } from './ui.js?v=64';
+import * as fb from './fb.js?v=64';
+import { isGolden } from './matching.js?v=64';
 
 export function startViewerSubs(S, render, loud) {
   const u1 = fb.watch.allUsers((list) => {

@@ -4,8 +4,8 @@ import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   doc, collection, query, where, onSnapshot, getDoc, getDocs, getDocFromCache, setDoc,
   deleteDoc, writeBatch, serverTimestamp, terminate, clearIndexedDbPersistence,
-} from '../vendor/firebase.js?v=63';
-import { firebaseConfig } from './config.js?v=63';
+} from '../vendor/firebase.js?v=64';
+import { firebaseConfig } from './config.js?v=64';
 
 
 export const app = initializeApp(firebaseConfig);
