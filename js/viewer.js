@@ -1,8 +1,9 @@
 // "Холболт харах" эрх (2-р админ): оролцогчид, тэдний профайл, хэн хэнтэй холбогдсоныг харж,
 // оролцогчдод мэдэгдэл илгээнэ. Монита эхлүүлэх, хүн хасах зэрэг бусад үйлдэл хийхгүй.
-import { h, svg, icons, shortName, fullName, toMillis, fmtDate, openDialog, confirmDialog, toast, errText } from './ui.js?v=65';
-import * as fb from './fb.js?v=65';
-import { isGolden } from './matching.js?v=65';
+import { h, svg, icons, shortName, fullName, toMillis, fmtDate, openDialog, confirmDialog, toast, errText } from './ui.js?v=66';
+import * as fb from './fb.js?v=66';
+import { isGolden, plannedGoldenCount, yearOf } from './matching.js?v=66';
+import { statsPanel, courseLabel } from './admin.js?v=66';
 
 export function startViewerSubs(S, render, loud) {
   const u1 = fb.watch.allUsers((list) => {
@@ -30,8 +31,9 @@ export function startViewerSubs(S, render, loud) {
   };
 }
 
-function stat(label, value) {
-  return h('div', { class: 'stat stat-static' },
+// Дарж шүүдэг тоон карт (админы "Оролцогчид" хэсэгтэй адил).
+function stat(label, value, pressed, onClick) {
+  return h('button', { class: 'stat', type: 'button', 'aria-pressed': String(pressed), onclick: onClick },
     h('span', { class: 'stat-value' }, String(value)),
     h('span', { class: 'stat-label' }, label));
 }
@@ -109,14 +111,30 @@ function matchesSection(ctx) {
   const assign = S.view.assign || {};
   const active = S.config.state === 'active';
   const { byId, users } = participants(S);
-  const linked = users.filter((u) => byId[assign[u.id]]).length;
-  const goldenPairs = active ? Object.keys(assign).filter((g) => isGolden(assign, g)).length / 2 : 0;
+  const males = users.filter((u) => u.gender === 'male').length;
+  const goldenPairs = active
+    ? Object.keys(assign).filter((g) => isGolden(assign, g)).length / 2
+    : plannedGoldenCount(users.map((u) => ({ gender: u.gender, year: yearOf(u.studentCode) })));
 
   const waiting = active ? null : h('p', { class: 'note' }, 'Монита эхлээгүй байна. Эхэлмэгц хэн хэнтэй холбогдсон нь энд харагдана.');
-  const stats = h('div', { class: 'stats', role: 'group', 'aria-label': 'Тоон мэдээлэл' },
-    stat('Оролцогч', users.length),
-    stat('Холбогдсон', linked),
-    stat('Алтан хос', goldenPairs));
+  // Ангилал: бүгд / эрэгтэй / эмэгтэй / алтан хос (монита эхэлсэн бол).
+  if (S.view.cat === 'golden' && !active) S.view.cat = '';
+  const cat = S.view.cat || '';
+  const change = (value) => {
+    S.view.cat = cat === value ? '' : value;
+    if (!value) S.view.year = '';
+    ctx.render();
+  };
+  const stats = h('div', { class: 'stats', role: 'group', 'aria-label': 'Оролцогчдыг ангиллаар шүүх' },
+    stat('Оролцогч', users.length, !cat && !S.view.year, () => change('')),
+    stat('Эрэгтэй', males, cat === 'male', () => change('male')),
+    stat('Эмэгтэй', users.length - males, cat === 'female', () => change('female')),
+    active
+      ? stat('Алтан хос', goldenPairs, cat === 'golden', () => change('golden'))
+      : h('div', { class: 'stat stat-static' },
+        h('span', { class: 'stat-value' }, String(goldenPairs)),
+        h('span', { class: 'stat-label' }, 'Алтан хос')));
+  const breakdown = statsPanel(users, S.view.thumbs || {});
 
   const search = ctx.keep('viewer:search', () => {
     const inp = h('input', { class: 'input', type: 'search', placeholder: 'Код, нэрээр хайх', 'aria-label': 'Оролцогч хайх' });
@@ -124,12 +142,31 @@ function matchesSection(ctx) {
       S.view.q = inp.value.trim().toLowerCase();
       ctx.render();
     });
-    return h('div', { class: 'people-tools' }, h('div', { class: 'searchbox' }, svg(icons.search), inp));
+    const course = h('select', { class: 'input people-course', 'aria-label': 'Курсээр шүүх', onchange: (e) => {
+      S.view.year = e.target.value;
+      ctx.render();
+    } });
+    return h('div', { class: 'people-tools' }, h('div', { class: 'searchbox' }, svg(icons.search), inp), course);
   });
+  // Курсийн сонголт: оролцогчдын элссэн оноос.
+  const course = search.querySelector('.people-course');
+  const years = [...new Set(users.map((u) => yearOf(u.studentCode)))].filter(Number.isFinite).sort((a, b) => b - a);
+  const year = years.find((y) => String(y) === S.view.year);
+  if (year === undefined) S.view.year = '';
+  const options = [['', 'Бүх курс'], ...years.map((y) => [String(y), courseLabel(y)])];
+  if (options.length !== course.options.length || options.some(([value, label], i) =>
+    course.options[i].value !== value || course.options[i].textContent !== label)) {
+    course.replaceChildren(...options.map(([value, label]) => h('option', { value }, label)));
+  }
+  course.value = S.view.year || '';
 
   const q = S.view.q || '';
   const match = (u) => [u.studentCode, u.lastName, u.firstName, shortName(u)].some((s) => String(s || '').toLowerCase().includes(q));
   const visible = users.filter((u) => {
+    if (year !== undefined && yearOf(u.studentCode) !== year) return false;
+    if (cat === 'male' && u.gender !== 'male') return false;
+    if (cat === 'female' && u.gender === 'male') return false;
+    if (cat === 'golden' && !isGolden(assign, u.id)) return false;
     if (!q) return true;
     const t = byId[assign[u.id]];
     return match(u) || (t && match(t));
@@ -164,7 +201,7 @@ function matchesSection(ctx) {
         rows.length ? null : h('p', { class: 'empty' }, 'Хайлтад тохирох оролцогч алга.'))
       : h('p', { class: 'empty' }, 'Одоогоор бүртгүүлсэн оролцогч алга.');
 
-  return [waiting, stats, search, table];
+  return [waiting, stats, breakdown, search, table];
 }
 
 // ---------- Мэдэгдэл илгээх ----------

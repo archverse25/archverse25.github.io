@@ -1,7 +1,7 @@
-import { h, svg, icons, toast, confirmDialog, openDialog, shortName, fullName, fmtDate, toMillis, errText, normDay, nextIsoDay, isoDay, parseDay } from './ui.js?v=65';
-import * as fb from './fb.js?v=65';
-import { makeMatching, validateMatching, validateCycle, matchReport, planRemoval, plannedGoldenCount, yearOf, isGolden, giverOf, YEAR_RULE, YEAR_RANGE } from './matching.js?v=65';
-import { fileToPages } from './media.js?v=65';
+import { h, svg, icons, toast, confirmDialog, openDialog, shortName, fullName, fmtDate, toMillis, errText, normDay, nextIsoDay, isoDay, parseDay } from './ui.js?v=66';
+import * as fb from './fb.js?v=66';
+import { makeMatching, validateMatching, validateCycle, matchReport, planRemoval, plannedGoldenCount, yearOf, isGolden, giverOf, YEAR_RULE, YEAR_RANGE } from './matching.js?v=66';
+import { fileToPages } from './media.js?v=66';
 
 export function startAdminSubs(S, render, loud) {
   fb.ensureConfig().catch(loud('config'));
@@ -316,7 +316,7 @@ async function exportExcel(ctx, btn) {
   if (!users.length) return toast('Оролцогч алга байна.');
   btn.disabled = true;
   try {
-    const XLSX = await import('../vendor/xlsx.js?v=65');
+    const XLSX = await import('../vendor/xlsx.js?v=66');
     const rows = users.map((u, i) => {
       return {
         '№': i + 1,
@@ -451,13 +451,13 @@ function courseOf(yy) {
   return studyYear - (2000 + yy) + 1;
 }
 
-function courseLabel(year) {
+export function courseLabel(year) {
   const course = courseOf(year);
   return course >= 1 ? `${course}-р курс` : `${2000 + year} он`;
 }
 
 // Статистик: курсээр (хүйсээр задлан), зураггүй оролцогчид.
-function statsPanel(users, thumbs) {
+export function statsPanel(users, thumbs) {
   if (!users.length) return null;
   const byYear = {};
   for (const u of users) {
