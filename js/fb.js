@@ -3,7 +3,7 @@ import {
   initializeApp, getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut,
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   doc, collection, query, where, onSnapshot, getDoc, getDocs, getDocFromCache, setDoc,
-  deleteDoc, writeBatch, serverTimestamp, terminate, clearIndexedDbPersistence,
+  deleteDoc, updateDoc, writeBatch, serverTimestamp, terminate, clearIndexedDbPersistence,
 } from '../vendor/firebase.js?v=70';
 import { firebaseConfig } from './config.js?v=70';
 
@@ -141,7 +141,7 @@ export const watch = {
     onSnapshot(collection(db, 'viewers'), (qs) => cb(qs.docs.map((d) => ({ id: d.id, email: d.data().email, addedAt: d.data(est).addedAt }))), err),
 };
 
-// ---------- Холболт харах эрх (зөвхөн харна, юу ч өөрчлөхгүй) ----------
+// ---------- Холболт харагчийн эрх ----------
 export function viewerKey(email) {
   return String(email || '').trim().toLowerCase();
 }
@@ -365,6 +365,22 @@ export async function ensureConfig() {
 }
 
 export const updateConfig = (patch) => setDoc(CONFIG(), patch, { merge: true });
+
+export async function updateDayTheme(index, selectedDay, theme) {
+  const ref = CONFIG();
+  const snapshot = await getDoc(ref);
+  if (snapshot.metadata.fromCache) throw Object.assign(new Error('offline'), { code: 'unavailable' });
+  const days = snapshot.data()?.days || [];
+  const currentDay = days[index];
+  if (!currentDay || JSON.stringify(currentDay) !== JSON.stringify(selectedDay)) {
+    throw Object.assign(new Error('day changed'), { code: 'day-changed' });
+  }
+  const day = typeof currentDay === 'string' ? { theme: currentDay } : currentDay;
+  const previousTheme = day.theme || '';
+  if (theme === previousTheme) return;
+  days[index] = { ...day, theme };
+  await updateDoc(ref, { days, topicEdit: { index, previousTheme } });
+}
 
 // Эхлүүлэхийн өмнө бүртгэлийг түр хааж (rules: state != 'registration'), серверээс шинэ жагсаалт авна.
 // Ингэснээр яг эхлүүлэх агшинд бүртгүүлсэн хүн холболтоос хоцрохгүй.

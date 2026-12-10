@@ -14,7 +14,7 @@ service cloud.firestore {
     function adminLocked() { return hasCfg() && get(cfgPath()).data.get('adminLocked', false) == true; }
     function votingOpen() { return hasCfg() && get(cfgPath()).data.get('voting', 'open') != 'closed'; }
     function isMember() { return exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
-    // Холболт харах эрх: зөвхөн унших. Gmail хаягаар (жижиг үсгээр) түлхүүрлэнэ.
+    // Холболт харагчийн эрхийг баталгаажсан Gmail хаягаар шалгана.
     function isViewer() {
       return signedIn() && request.auth.token.email is string
         && request.auth.token.get('email_verified', false) == true
@@ -52,10 +52,37 @@ service cloud.firestore {
         && (!('dislikes' in d) || (d.dislikes is string && d.dislikes.size() <= 500));
     }
 
+    function validTopicChange(before, after, previousTheme) {
+      return after is map && after.theme is string
+        && after.theme.size() <= 120 && after.theme.matches('.*[^\\s].*')
+        && (
+          (before is map && previousTheme == before.get('theme', '')
+            && after.diff(before).affectedKeys().hasOnly(['theme']))
+          || (before is string && previousTheme == before && after.keys().hasOnly(['theme']))
+        );
+    }
+
+    function viewerTopicUpdate() {
+      let next = request.resource.data;
+      let oldDays = resource.data.days;
+      let newDays = next.days;
+      let edit = next.topicEdit;
+      let i = edit.index;
+      return next.diff(resource.data).affectedKeys().hasOnly(['days', 'topicEdit'])
+        && edit.keys().hasOnly(['index', 'previousTheme'])
+        && edit.previousTheme is string
+        && oldDays is list && newDays is list && oldDays.size() == newDays.size()
+        && i is int && i >= 0 && i < oldDays.size()
+        && (i == 0 || oldDays[0:i] == newDays[0:i])
+        && (i + 1 == oldDays.size() || oldDays[i + 1:oldDays.size()] == newDays[i + 1:newDays.size()])
+        && validTopicChange(oldDays[i], newDays[i], edit.previousTheme);
+    }
+
     // Тохиргоо: төлөв, өдрүүд, сэдэв
     match /config/{docId} {
       allow read: if signedIn();
       allow write: if isAdmin();
+      allow update: if docId == 'main' && isViewer() && viewerTopicUpdate();
     }
 
     // Админ: зөвхөн тусгай кодоор
