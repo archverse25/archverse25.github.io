@@ -1,9 +1,9 @@
 // "Холболт харах" эрх (2-р админ): оролцогчид, тэдний профайл, хэн хэнтэй холбогдсоныг харж,
-// оролцогчдод мэдэгдэл илгээнэ. Монита эхлүүлэх, хүн хасах зэрэг бусад үйлдэл хийхгүй.
-import { h, svg, icons, shortName, fullName, toMillis, fmtDate, openDialog, confirmDialog, toast, errText } from './ui.js?v=70';
-import * as fb from './fb.js?v=70';
+// өдрийн сэдвийг засаж, оролцогчдод мэдэгдэл илгээнэ.
+import { h, svg, icons, shortName, fullName, toMillis, fmtDate, fmtDay, normDay, openDialog, confirmDialog, toast, errText } from './ui.js?v=70';
+import * as fb from './fb.js?v=71';
 import { isGolden, plannedGoldenCount, yearOf } from './matching.js?v=70';
-import { statsPanel, courseLabel } from './admin.js?v=70';
+import { statsPanel, courseLabel } from './admin.js?v=71';
 
 export function startViewerSubs(S, render, loud) {
   const u1 = fb.watch.allUsers((list) => {
@@ -38,7 +38,7 @@ function stat(label, value, pressed, onClick) {
     h('span', { class: 'stat-label' }, label));
 }
 
-const SUBS = [['matches', 'Холболт'], ['notify', 'Мэдэгдэл']];
+const SUBS = [['matches', 'Холболт'], ['topics', 'Сэдэв'], ['notify', 'Мэдэгдэл']];
 
 export function viewerContent(ctx) {
   const { S } = ctx;
@@ -56,6 +56,11 @@ export function viewerContent(ctx) {
         },
       }, label)));
   const head = h('header', { class: 'page-head' }, h('h1', { class: 'h-display' }, 'Холболт'));
+  if (sub === 'topics') {
+    const form = ctx.keep('viewer:topic', () => topicForm(ctx));
+    form.sync();
+    return [head, nav, form];
+  }
   return [head, nav, ...(sub === 'notify' ? notifySection(ctx) : matchesSection(ctx))];
 }
 
@@ -205,6 +210,82 @@ function matchesSection(ctx) {
 }
 
 // ---------- Мэдэгдэл илгээх ----------
+function topicForm(ctx) {
+  const { S } = ctx;
+  const select = h('select', { class: 'input', id: 'viewer-topic-day' });
+  const input = h('input', { class: 'input', id: 'viewer-topic-theme', maxlength: '120', required: true });
+  const save = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Сэдэв хадгалах');
+  let days = [];
+  let signature;
+  let selectedDay;
+  let saving = false;
+
+  function syncButton() {
+    save.disabled = saving || !selectedDay || !input.value.trim() || input.value.trim() === normDay(selectedDay).theme;
+  }
+
+  function loadDay() {
+    selectedDay = select.value ? days[Number(select.value)] : null;
+    input.value = selectedDay ? normDay(selectedDay).theme : '';
+    input.disabled = saving || !selectedDay;
+    syncButton();
+  }
+
+  select.addEventListener('change', loadDay);
+  input.addEventListener('input', syncButton);
+  const form = h('form', { class: 'panel form' },
+    h('h2', { class: 'h-section' }, 'Өдрийн сэдэв'),
+    h('div', { class: 'field' }, h('label', { class: 'label', for: select.id }, 'Өдөр'), select),
+    h('div', { class: 'field' }, h('label', { class: 'label', for: input.id }, 'Сэдэв'), input),
+    h('div', { class: 'actions' }, save));
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (save.disabled) return;
+    saving = true;
+    select.disabled = input.disabled = save.disabled = true;
+    try {
+      await fb.updateDayTheme(Number(select.value), selectedDay, input.value.trim());
+      loadDay();
+      toast('Сэдэв хадгаллаа');
+    } catch (error) {
+      if (error.code === 'day-changed') {
+        loadDay();
+        toast('Өдрийн мэдээлэл шинэчлэгдсэн байна. Дахин шалгаад хадгална уу.', 'error');
+      } else {
+        toast(errText(error, 'Сэдэв хадгалж чадсангүй'), 'error');
+      }
+    } finally {
+      saving = false;
+      select.disabled = !selectedDay;
+      input.disabled = !selectedDay;
+      syncButton();
+    }
+  });
+
+  form.sync = () => {
+    days = S.config.days || [];
+    const next = JSON.stringify(days);
+    if (next === signature) return;
+    signature = next;
+    const previous = select.value;
+    const options = days.flatMap((day, index) => {
+      if (!day) return [];
+      const date = fmtDay(normDay(day).date);
+      const label = date ? `${index + 1}-р өдөр · ${date}` : `${index + 1}-р өдөр`;
+      return [h('option', { value: String(index) }, label)];
+    });
+    select.replaceChildren(...(options.length ? options : [h('option', { value: '' }, 'Тохируулсан өдөр алга')]));
+    const current = String(S.config.currentDay || 0);
+    const available = (value) => options.some((option) => option.value === value);
+    if (available(previous)) select.value = previous;
+    else if (available(current)) select.value = current;
+    select.disabled = saving || !options.length;
+    if (!available(previous) || input.value === normDay(selectedDay).theme) loadDay();
+  };
+  return form;
+}
+
 function notifySection(ctx) {
   const { S } = ctx;
   const composer = ctx.keep('viewer:composer', () => composerForm(ctx));
@@ -241,7 +322,7 @@ function composerForm(ctx) {
   const select = h('select', { class: 'input', id: 'viewer-to' });
   const text = h('textarea', { class: 'input textarea', id: 'viewer-text', rows: '4', maxlength: '1000', placeholder: 'Мэдэгдлийн агуулга' });
   const send = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Илгээх');
-  let sig = '';
+  let sig;
   const form = h('form', { class: 'panel form' },
     h('h2', { class: 'h-section' }, 'Мэдэгдэл илгээх'),
     h('div', { class: 'field' }, h('label', { class: 'label', for: 'viewer-to' }, 'Хэнд'), select),

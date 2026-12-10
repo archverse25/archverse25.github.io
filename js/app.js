@@ -2,9 +2,9 @@ import {
   h, svg, icons, GIFT_MINI, HERO_ART, DECO_ART, WINTER_SCENE, ensureMotifSprite, motif, setMotif, burst, toast, openDialog, confirmDialog, shortName, genderLabel, fmtPhone, fmtDate, initial, normDay, parseDay, fmtDay, fmtMoney, fmtBudget,
   toMillis, errText,
 } from './ui.js?v=70';
-import * as fb from './fb.js?v=70';
-import { adminContent, startAdminSubs } from './admin.js?v=70';
-import { viewerContent, startViewerSubs } from './viewer.js?v=70';
+import * as fb from './fb.js?v=71';
+import { adminContent, startAdminSubs } from './admin.js?v=71';
+import { viewerContent, startViewerSubs } from './viewer.js?v=71';
 import { fileToAvatar, thumbFromDataUrl } from './media.js?v=70';
 
 // ---------- Төлөв ----------
@@ -401,7 +401,7 @@ fb.onUser((user) => {
       S.editGrant = false;
       render();
     })));
-  // Холболт харах эрх (зөвхөн харах). Алдаа гарвал (жишээ нь эрхгүй) энгийн хэрэглэгч хэвээр, ачаалалд саад болохгүй.
+  // Холболт харагчийн эрх. Алдаа гарвал (жишээ нь эрхгүй) энгийн хэрэглэгч хэвээр, ачаалалд саад болохгүй.
   sub('u:viewer', () =>
     fb.watch.isViewer(user.email, (ok) => {
       S.isViewer = ok;

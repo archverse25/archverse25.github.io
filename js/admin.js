@@ -1,5 +1,5 @@
 import { h, svg, icons, toast, confirmDialog, openDialog, shortName, fullName, fmtDate, toMillis, errText, normDay, nextIsoDay, isoDay, parseDay } from './ui.js?v=70';
-import * as fb from './fb.js?v=70';
+import * as fb from './fb.js?v=71';
 import { makeMatching, validateMatching, validateCycle, matchReport, planRemoval, plannedGoldenCount, yearOf, isGolden, giverOf, YEAR_RULE, YEAR_RANGE } from './matching.js?v=70';
 import { fileToPages } from './media.js?v=70';
 
@@ -425,7 +425,7 @@ function viewerAction(ctx, u) {
   btn.addEventListener('click', async () => {
     const ok = await confirmDialog({
       title: 'Холболт харагч болгох уу?',
-      body: `${fullName(u)} монитад оролцохгүй (бэлэг өгөхгүй, авахгүй). Монита эхэлсний дараа хэн хэнтэй холбогдсоныг зөвхөн харна, юу ч өөрчилж чадахгүй.`,
+      body: `${fullName(u)} монитад оролцохгүй (бэлэг өгөхгүй, авахгүй). Холболтыг харах, өдрийн сэдэв засах, мэдэгдэл илгээх эрхтэй болно.`,
       ok: 'Холболт харагч болгох',
     });
     if (!ok) return;
@@ -746,7 +746,7 @@ function wipePanel(ctx) {
     h('div', { class: 'actions' }, btn));
 }
 
-// Холболт харагч: монитад оролцохгүй, зөвхөн хэн хэнтэй холбогдсоныг харна, юу ч өөрчилж чадахгүй.
+// Холболт харагч: холболтыг харж, өдрийн сэдэв засаж, мэдэгдэл илгээнэ.
 // Ерөнхий админ (энэ хэсгийг ашиглаж буй хүн) өөрөө холболтыг харахгүй.
 function viewersPanel(ctx) {
   const { S } = ctx;
@@ -755,7 +755,7 @@ function viewersPanel(ctx) {
   const active = S.config.state === 'active';
   return h('section', { class: 'panel viewers-panel' },
     h('h2', { class: 'h-section' }, 'Холболт харагч'),
-    h('p', { class: 'muted' }, 'Монитад оролцохгүй, зөвхөн хэн хэнтэй холбогдсоныг харах хүн. Эхлээд энгийн оролцогч шиг бүртгүүлнэ. Дараа нь Оролцогчид хэсгээс нэр дээр нь дарж "Монитад оролцуулахгүй, холболт харагч болгох"-ыг сонгоно. Тэр хүн юу ч өөрчилж чадахгүй.'),
+    h('p', { class: 'muted' }, 'Холболт харагч нь өдрийн сэдэв засаж, мэдэгдэл илгээх эрхтэй. Эхлээд энгийн оролцогч шиг бүртгүүлнэ. Дараа нь Оролцогчид хэсгээс нэр дээр нь дарж "Монитад оролцуулахгүй, холболт харагч болгох"-ыг сонгоно.'),
     list.length
       ? h('ul', { class: 'admin-list' }, list.map((v) => {
         const u = byEmail[v.id];
