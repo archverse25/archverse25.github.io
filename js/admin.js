@@ -124,22 +124,21 @@ function adminMatches(ctx) {
   if (!course.value) S.admin.matchYear = '';
   const q = (S.admin.matchQ || '').trim().toLowerCase();
   const matches = u => u && [u.studentCode,u.firstName,u.lastName,shortName(u)].some(v=>String(v||'').toLowerCase().includes(q));
-  const person = u => h('div',{style:'min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center'},
-    u && (S.admin.thumbs || {})[u.id] ? h('img',{class:'avatar-xs',src:S.admin.thumbs[u.id],alt:''}) : h('span',{class:'avatar-xs avatar-empty'},((u && u.firstName)||'?')[0].toUpperCase()),
-    u ? h('button',{class:'linklike',type:'button',style:'max-width:100%;overflow-wrap:anywhere;white-space:normal;font-size:14px;line-height:1.3',onclick:()=>details(ctx,u)},shortName(u)) : '—',
-    h('span',{class:'muted',style:'font-size:11px;line-height:1.3;overflow-wrap:anywhere'},u?u.studentCode:'—'));
+  const person = u => u ? h('span',{style:'display:flex;align-items:center;gap:6px;min-width:0'},
+    (S.admin.thumbs||{})[u.id] ? h('img',{class:'avatar-xs',src:S.admin.thumbs[u.id],alt:''}) : h('span',{class:'avatar-xs avatar-empty'},(u.firstName||'?')[0].toUpperCase()),
+    h('button',{class:'linklike',type:'button',style:'white-space:normal;overflow-wrap:anywhere;text-align:left',onclick:()=>details(ctx,u)},shortName(u))) : '—';
   const visible = users.filter(u=>(!S.admin.matchYear || String(yearOf(u.studentCode))===S.admin.matchYear) && (!q || matches(u) || matches(byId[assign[u.id]])));
-  const grid = 'display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr);align-items:center;gap:8px;padding:12px 8px';
+  const cell = (v,head=false) => h(head?'th':'td',{style:'padding:10px 8px;text-align:left;border-bottom:1px solid rgba(255,255,255,.12);white-space:nowrap'},v);
   const rows = visible.map((u,i)=>{
-    const t=byId[assign[u.id]];
-    const golden=isGolden(assign,u.id);
-    return h('div',{style:grid+';border-top:1px solid rgba(255,255,255,.12)', 'aria-label':'Холболт '+(i+1)},
-      person(u),h('span',{style:'text-align:center;color:'+(golden?'#f5d477':'#8ee8f5')+';font-size:20px',title:golden?'Алтан монита':'Бэлэг өгөх чиглэл'},golden?'↔':'→'),person(t));
+    const t=byId[assign[u.id]], golden=isGolden(assign,u.id);
+    return h('tr',{style:golden?'background:rgba(245,212,119,.09)':''},
+      cell(String(i+1)),cell(u.studentCode),cell(person(u)),cell(u.gender==='male'?'Эр':'Эм'),cell(t?t.studentCode:'—'),cell(h('span',{style:'display:flex;align-items:center;gap:4px'},person(t),golden?h('span',{style:'color:#f5d477'},'✦'):null)));
   });
   return [h('p',{class:'note'},'Нийт холболт: '+users.length+' · Харагдаж буй: '+visible.length),
-    search,h('div',{class:'panel',style:'padding:0;overflow:hidden'},
-      h('div',{style:grid+';font-size:12px;font-weight:600;text-align:center'},
-        h('span',null,'Бэлэг өгөх'),h('span',null,'→'),h('span',null,'Бэлэг авах')), ...rows),
+    search,h('div',{class:'panel',style:'padding:0;overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch'},
+      h('table',{style:'width:100%;min-width:650px;border-collapse:collapse;font-size:13px'},
+        h('thead',null,h('tr',null,...['№','Код','Нэр','Хүйс','Монитагийн код','Монитагийн нэр'].map(v=>cell(v,true)))),
+        h('tbody',null,rows))),
     rows.length?null:h('p',{class:'empty'},'Харуулах холболт алга.')];
 }
 
