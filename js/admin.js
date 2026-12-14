@@ -134,14 +134,15 @@ function adminMatches(ctx) {
     return h('tr',{style:golden?'background:rgba(245,212,119,.09)':''},
       cell(String(i+1)),cell(u.studentCode),cell(person(u)),cell(u.gender==='male'?'Эр':'Эм'),cell(t?t.studentCode:'—'),cell(h('span',{style:'display:flex;align-items:center;gap:4px'},person(t),golden?h('span',{style:'color:#f5d477'},'✦'):null)));
   });
-  const compactPerson = u => h('div',{style:'min-width:0;display:grid;gap:4px;align-content:center'},
-    person(u),h('span',{class:'muted',style:'font-size:11px;overflow-wrap:anywhere'},u?u.studentCode:'—'));
-  const grid = 'display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);gap:6px;align-items:center;padding:10px 8px';
-  const mobile = h('div',{class:'match-mobile-v73 panel',style:'padding:0'},
-    h('div',{style:grid+';font-size:12px;text-align:center'},h('span',null,'Бэлэг өгөх'),h('span',null,'→'),h('span',null,'Бэлэг авах')),
-    ...visible.map(u=>{const golden=isGolden(assign,u.id);return h('div',{style:grid+';border-top:1px solid rgba(255,255,255,.12)'+(golden?';background:rgba(245,212,119,.08)':'')},compactPerson(u),h('span',{style:'text-align:center;color:'+(golden?'#f5d477':'#8ee8f5')},golden?'↔':'→'),compactPerson(byId[assign[u.id]]));}));
-  return [h('style',null,'.match-mobile-v73{display:none}.match-desktop-v73{display:block}@media(max-width:700px){.match-mobile-v73{display:block}.match-desktop-v73{display:none}.match-mobile-v73 .avatar-xs{width:24px;height:24px;flex-shrink:0}.match-mobile-v73 .linklike{font-size:12px;line-height:1.25;min-width:0}}'),
-    h('p',{class:'note'},'Нийт холболт: '+users.length+' · Харагдаж буй: '+visible.length),search,mobile,
+  const compactPerson = u => h('div',{style:'min-width:0;display:grid;gap:3px'},person(u),h('span',{class:'muted',style:'font-size:12px;padding-left:30px'},u?u.studentCode:'—'));
+  const mobile = h('div',{class:'match-mobile-v74',style:'padding:0'},
+    ...visible.map((u,i)=>{const golden=isGolden(assign,u.id);return h('div',{style:'padding:12px;margin-bottom:8px;border:1px solid rgba(255,255,255,.15);border-radius:12px;background:rgba(255,255,255,.04)'},
+      h('div',{style:'display:flex;gap:8px;align-items:center'},h('span',{class:'muted',style:'font-size:12px'},String(i+1)),compactPerson(u)),
+      h('div',{style:'margin:8px 0 0 18px;padding:8px 0 0 10px;border-top:1px solid rgba(255,255,255,.12);border-left:2px solid '+(golden?'#f5d477':'#8ee8f5')},
+        h('div',{style:'font-size:11px;color:'+(golden?'#f5d477':'#8ee8f5')+';margin-bottom:4px'},golden?'✦ Алтан монита':'↳ Монита'),compactPerson(byId[assign[u.id]])));}));
+  const narrow = window.matchMedia('(max-width: 800px)').matches;
+  return [
+    h('p',{class:'note'},'Нийт холболт: '+users.length+' · Харагдаж буй: '+visible.length),search,narrow ? mobile :
     h('div',{class:'panel match-desktop-v73',style:'padding:0;overflow-x:auto;max-width:100%'},
       h('table',{style:'width:100%;min-width:650px;border-collapse:collapse;font-size:13px'},
         h('thead',null,h('tr',null,...['№','Код','Нэр','Хүйс','Монитагийн код','Монитагийн нэр'].map(v=>cell(v,true)))),
