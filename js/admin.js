@@ -51,6 +51,7 @@ export function startAdminSubs(S, render, loud) {
 
 const SUBS = [
   ['people', 'Оролцогчид'],
+  ['matches', 'Холболт'],
   ['monita', 'Монита'],
   ['notify', 'Мэдэгдэл'],
   ['ads', 'Зар'],
@@ -91,11 +92,56 @@ export function adminContent(ctx) {
   const out = [h('header', { class: 'page-head' }, h('h1', { class: 'h-display' }, 'Админ')), nav, remindersPanel(ctx)];
   const sub = S.admin.sub;
   if (sub === 'monita') out.push(...monitaSection(ctx));
+  else if (sub === 'matches') out.push(...adminMatches(ctx));
   else if (sub === 'notify') out.push(...notifySection(ctx));
   else if (sub === 'ads') out.push(...adsSection(ctx));
   else if (sub === 'errors') out.push(...errorsSection(ctx));
   else out.push(...peopleSection(ctx));
   return out;
+}
+
+
+function adminMatches(ctx) {
+  const { S } = ctx;
+  if (!S.isAdmin) return [];
+  const assign = S.admin.assign || {};
+  const byId = byIdMap(S);
+  const users = people(S).filter(u => Object.prototype.hasOwnProperty.call(assign, u.id));
+  const search = ctx.keep('admin:matchSearch', () => {
+    const inp = h('input', {class:'input', type:'search', placeholder:'Код, нэрээр хайх', 'aria-label':'Холболт хайх'});
+    inp.value = S.admin.matchQ || '';
+    inp.addEventListener('input', () => { S.admin.matchQ = inp.value; ctx.render(); });
+    const course = h('select', {class:'input people-course', 'aria-label':'Курсээр шүүх', onchange:e => { S.admin.matchYear = e.target.value; ctx.render(); }});
+    return h('div', {class:'people-tools'}, h('div', {class:'searchbox'}, svg(icons.search), inp), course);
+  });
+  const course = search.querySelector('.people-course');
+  const years = [...new Set(users.map(u => yearOf(u.studentCode)))].filter(Number.isFinite).sort((a,b)=>b-a);
+  const opts = [['','Бүх курс'], ...years.map(y=>[String(y),courseLabel(y)])];
+  if (opts.length !== course.options.length || opts.some(([v,l],i)=>course.options[i].value!==v || course.options[i].textContent!==l)) {
+    course.replaceChildren(...opts.map(([value,label])=>h('option',{value},label)));
+  }
+  course.value = S.admin.matchYear || '';
+  if (!course.value) S.admin.matchYear = '';
+  const q = (S.admin.matchQ || '').trim().toLowerCase();
+  const matches = u => u && [u.studentCode,u.firstName,u.lastName,shortName(u)].some(v=>String(v||'').toLowerCase().includes(q));
+  const name = u => u ? h('span',{class:'name-cell'},
+    (S.admin.thumbs || {})[u.id] ? h('img',{class:'avatar-xs',src:S.admin.thumbs[u.id],alt:''}) : h('span',{class:'avatar-xs avatar-empty'},(u.firstName||'?')[0].toUpperCase()),
+    h('button',{class:'linklike',type:'button',onclick:()=>details(ctx,u)},shortName(u))) : '—';
+  const visible = users.filter(u=>(!S.admin.matchYear || String(yearOf(u.studentCode))===S.admin.matchYear) && (!q || matches(u) || matches(byId[assign[u.id]])));
+  const rows = visible.map((u,i)=>{
+    const t=byId[assign[u.id]];
+    const golden=isGolden(assign,u.id);
+    return h('tr',{class:golden?'is-golden':null},
+      h('td',{class:'c-num','data-label':'№'},String(i+1)),
+      h('td',{class:'c-code','data-label':'Өгөх код'},u.studentCode),
+      h('td',{class:'c-name','data-label':'Бэлэг өгөх'},name(u)),
+      h('td',{class:'c-tcode','data-label':'Авах код'},t?t.studentCode:'—'),
+      h('td',{class:'c-tname','data-label':'Бэлэг авах'},name(t),golden?h('span',{class:'gold-mark',title:'Алтан монита'},' ✦'):null));
+  });
+  return [h('p',{class:'note'},'Нийт холболт: '+users.length+' · Зөвхөн харах'),
+    search, h('div',{class:'table-wrap'},h('table',{class:'ptable'},
+      h('thead',null,h('tr',null,...['№','Өгөх код','Бэлэг өгөх','Авах код','Бэлэг авах'].map(label=>h('th',null,label)))),
+      h('tbody',null,rows))), rows.length?null:h('p',{class:'empty'},'Харуулах холболт алга.')];
 }
 
 // ---------- Сануулга: өнөөдөр админ юу хийх ёстой ----------
