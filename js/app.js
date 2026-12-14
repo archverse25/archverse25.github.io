@@ -3,7 +3,7 @@ import {
   toMillis, errText,
 } from './ui.js?v=70';
 import * as fb from './fb.js?v=71';
-import { adminContent, startAdminSubs } from './admin.js?v=71';
+import { adminContent, startAdminSubs } from './admin.js?v=72';
 import { viewerContent, startViewerSubs } from './viewer.js?v=71';
 import { fileToAvatar, thumbFromDataUrl } from './media.js?v=70';
 
